@@ -1659,19 +1659,30 @@ export default function SessionBuilder({
             <div className="picker-list">
               {pickerResults.length === 0 && <p className="picker-empty">Aucun exercice ne correspond.</p>}
               {pickerResults.map((c) => (
-                <button
-                  key={c.id}
-                  className="picker-row"
-                  onClick={() => pickExercise(c.id)}
-                >
-                  <span className="card-title">{c.title}</span>
-                  <span className="picker-meta">
-                    {BADGE_LABELS[c.state] && (
-                      <span className={"badge " + BADGE_CLASS[c.state]}>{BADGE_LABELS[c.state]}</span>
-                    )}
-                    {cardDurationLabel(c.planning_min_seconds, c.planning_max_seconds, c.duration_status)}
-                  </span>
-                </button>
+                <div className="picker-item" key={c.id}>
+                  <button
+                    className="picker-row"
+                    onClick={() => pickExercise(c.id)}
+                  >
+                    <span className="card-title">{c.title}</span>
+                    <span className="picker-meta">
+                      {BADGE_LABELS[c.state] && (
+                        <span className={"badge " + BADGE_CLASS[c.state]}>{BADGE_LABELS[c.state]}</span>
+                      )}
+                      {cardDurationLabel(c.planning_min_seconds, c.planning_max_seconds, c.duration_status)}
+                    </span>
+                  </button>
+                  {c.media.video && (
+                    <a
+                      className="picker-video"
+                      href={c.media.video.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      ▶ Voir la vidéo
+                    </a>
+                  )}
+                </div>
               ))}
             </div>
             <div className="sheet-footer">
