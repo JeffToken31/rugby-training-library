@@ -6,7 +6,22 @@ Pour reprendre le projet, commencer par [PROJECT.md](PROJECT.md). Ce guide sert 
 
 Toutes les fiches, catégories, durées, repères coach, adaptations, sources et rapprochements sont réunis dans ce catalogue. Les anciennes vues séparées redirigent vers ses sections. Les fiches individuelles contiennent le même contenu pour un partage direct.
 
-Le [catalogue livré](exports/CATALOGUE.md#controle) compte 158 fiches, 22 familles proposées et huit échauffements. Le nombre de fiches inclut des variantes.
+Le [catalogue livré](exports/CATALOGUE.md#controle) compte 173 fiches, 22 familles proposées et huit échauffements. Le nombre de fiches inclut des variantes.
+
+## Lancer l’application
+
+Avec Node.js 22 et Python 3, exécuter depuis la racine du dépôt.
+
+```sh
+cd web
+npm ci
+npm run test:vectors
+npm run build
+cd ..
+python3 webapp.py
+```
+
+Ouvrir `http://localhost:8347`. **Ateliers** permet de trouver une fiche et de l’ajouter à une station. **Mes séances** réunit les copies de cet appareil et celles du compte. **Mon équipe** prépare une séance depuis un effectif. Dans la vue terrain, utiliser « Garder sur ce téléphone » avant la première lecture hors connexion. Sur un réseau local en HTTP, le fichier HTML téléchargé se rouvre directement depuis les téléchargements.
 
 ## Reconstruire et vérifier
 

@@ -1,38 +1,19 @@
-// Lot 3 — constructeur de séance (vue S6). La trame U8 70/90 est servie
-// telle quelle comme gabarit de départ (POST /api/seances/valider en
-// référence). Édition par blocs : titre, créneau, effectifs par groupe,
-// durée, rotations des ateliers (travail / transition), exercices.
-// La minutage (créneau, planifié, marge, opposition) est recalculée à
-// chaque frappe — miroir exact du serveur (web/lib/session.ts) — et le
-// bouton « Vérifier (serveur) » reste la référence.
-// Le picker n'attribue que : un slot qui porte un exercice le conserve
-// jusqu'à ce qu'on le remplace (jamais de variant_id null → pas
-// d'« Exercice inconnu : None » côté serveur).
-// Lot 4 : le brouillon est sauvegardé à chaud dans localStorage (un seul par
-// navigateur), proposé à la réouverture dans un bandeau (reprendre / repartir
-// de la trame U8) — jamais de perte silencieuse. L'export/import est du JSON
-// brut, même contrat que le validateur.
-// Lot 5 : si un compte est connecté (prop « moi »), la section « Sauvegarde
-// et reprise » ajoute l'enregistrement sur le compte — brouillons par compte
-// (B1) et propositions immuables validées à l'enregistrement (D1), mêmes API
-// que webapp.py. Le fichier localStorage reste le filet hors connexion.
-
+import Sheet from "./Sheet";
+import ExerciseMedia from "./ExerciseMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import type {
   Card,
   CatalogueView,
-  ConseilCoach,
   Equipe,
-  Fiche,
   GroupeEquipe,
   SeanceCheck,
   SessionBlock,
   SessionPlan,
 } from "../lib/types";
-import { fetchConseils, fetchFiche, fetchTrameU8, validerSeance } from "../lib/api";
-import { clearDraft, loadDraft, parseImport, saveDraft } from "../lib/draft";
-import type { SavedDraft } from "../lib/draft";
+import ProposalPdf from "./ProposalPdf";
+import { fetchTrameU8, validerSeance } from "../lib/api";
+import { duplicateSession, loadDraft, newSession, parseImport, prepareGuestTransfer, recoverLegacyDraft, saveDraft } from "../lib/draft";
 import {
   chargerBrouillon,
   chargerProposition,
@@ -52,11 +33,6 @@ import type {
   PropositionRef,
 } from "../lib/auth";
 import {
-  atelierIdsDuPlan,
-  generateSessionPdf,
-  renderSheetPages,
-} from "../lib/pdf";
-import {
   basculerPresences,
   joueursCoches,
   repartirEffectif,
@@ -64,18 +40,12 @@ import {
   roundRobinJoueurs,
 } from "../lib/equipes";
 import type { PrefillPayload } from "../lib/prefill";
-import {
-  lienWhatsApp,
-  partagerPieceJointe,
-  recapTextePlan,
-} from "../lib/share";
 import { selectCards } from "../lib/filter";
 import { BADGE_LABELS, cardDurationLabel } from "../lib/format";
 import { etatParIdDe, KIND_LABELS, validerLocale } from "../lib/session";
 
-type PickerTarget =
-  | { kind: "slot"; blockIndex: number; roundIndex: number; slotIndex: number }
-  | { kind: "block"; blockIndex: number };
+import { assignExercise, nextRotation } from "../lib/session-edit";
+import type { ExerciseTarget as PickerTarget } from "../lib/session-edit";
 
 const BADGE_CLASS: Record<string, string> = {
   INCOMPLETE: "badge-red",
@@ -98,7 +68,23 @@ export default function SessionBuilder({
   view,
   moi,
   prefill,
+  initialDraft,
+  initialFromAccount = false,
+  fresh = false,
+  chosenExercise,
+  onConsumeExercise,
+  onBrowseExercises,
+  onTerrain,
+  onPlanChange,
 }: {
+  initialDraft?: SessionPlan | null;
+  initialFromAccount?: boolean;
+  fresh?: boolean;
+  chosenExercise?: Card | null;
+  onConsumeExercise?: () => void;
+  onBrowseExercises?: (onChoose: (card: Card) => void) => void;
+  onTerrain?: (plan: SessionPlan) => void;
+  onPlanChange?: (plan: SessionPlan) => void;
   view: CatalogueView | null;
   moi: Moi | null;
   // Lot L4 : snapshot écrit par la page « club » — appliqué à la première
@@ -117,8 +103,26 @@ export default function SessionBuilder({
   // Lot 4 — persistance client (localStorage) : la trame de départ est
   // conservée pour pouvoir y repartir ; un brouillon existant est proposé
   // dans un bandeau avant de continuer (jamais de perte silencieuse).
-  const [initialDraft, setInitialDraft] = useState<SessionPlan | null>(null);
-  const [pendingDraft, setPendingDraft] = useState<SavedDraft | null>(null);
+  const [template, setTemplate] = useState<SessionPlan | null>(null);
+  const login = moi?.login ?? null;
+  const [saveError, setSaveError] = useState(false);
+  const [savedAccountPlan, setSavedAccountPlan] = useState<SessionPlan | null>(null);
+  const [assignmentScope, setAssignmentScope] = useState<"station" | "round">("station");
+  const [destination, setDestination] = useState("");
+  const [linkedCard, setLinkedCard] = useState<Card | null>(null);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const onPlanChangeRef = useRef(onPlanChange);
+  onPlanChangeRef.current = onPlanChange;
+  useEffect(() => {
+    if (plan) onPlanChangeRef.current?.(plan);
+  }, [plan]);
+  useEffect(() => {
+    if (chosenExercise) {
+      setLinkedCard(chosenExercise);
+      setDestination("");
+      onConsumeExercise?.();
+    }
+  }, [chosenExercise, onConsumeExercise]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -132,23 +136,6 @@ export default function SessionBuilder({
   const [compteBusy, setCompteBusy] = useState(false);
   const [compteMsg, setCompteMsg] = useState<string | null>(null);
   const [propResult, setPropResult] = useState<Proposition | null>(null);
-
-  // Lot 7 — partage PDF d'une proposition validée : l'id de la proposition en
-  // cours de génération (pour désactiver le bouton) + un message d'issue
-  // (téléchargement de secours, envoi réussi, erreur).
-  const [pdfBusy, setPdfBusy] = useState<number | null>(null);
-  const [pdfMsg, setPdfMsg] = useState<string | null>(null);
-  // Aperçu du PDF (v1.1 L1) : proposition + matière chargée + pages rendues.
-  const [pdfPreview, setPdfPreview] = useState<{
-    p: PropositionRef;
-    prop: Proposition;
-    fiches: Record<string, Fiche>;
-    conseils: ConseilCoach[];
-    pages: { data: string; hPx: number }[];
-  } | null>(null);
-  // Lien WhatsApp avec le récap, offert quand le partage a besoin d'un
-  // complément (récap partagé seul, PDF téléchargé à joindre à la main).
-  const [waHref, setWaHref] = useState<string | null>(null);
 
   // Équipes d'effectif + « coachs disponibles » (tranché 2026-11-22) : les
   // listes sont celles du compte connecté ; la séance conserve son propre
@@ -169,14 +156,31 @@ export default function SessionBuilder({
     null
   );
 
+  const saveOnDevice = (p: SessionPlan) => {
+    const at = saveDraft(p, login);
+    setSavedAt(at);
+    setSaveError(at === null);
+  };
+
   useEffect(() => {
     let live = true;
+    const saved = fresh || prefill || initialDraft ? null : loadDraft(login);
+    if (initialDraft) {
+      setPlan(clonePlan(initialDraft));
+      if (initialFromAccount) setSavedAccountPlan(initialDraft);
+      saveOnDevice(initialDraft);
+    } else if (saved) {
+      setPlan(saved.plan);
+      setSavedAt(saved.saved_at);
+    }
     fetchTrameU8()
       .then((p) => {
         if (!live) return;
         // La trame vierge reste le point de retour ; le préremplissage (lot
         // L4) s'applique sur une copie, avec la même logique que attachEquipe.
-        setInitialDraft(clonePlan(p));
+        setTemplate(p);
+        if (initialDraft || saved) return;
+        p = newSession(p);
         if (prefill) {
           const base = clonePlan(p);
           base.team = prefill.team;
@@ -191,7 +195,6 @@ export default function SessionBuilder({
             // groupe ; les slots dont la lettre de groupe existe dans la
             // trame (A, B…) conservent station et atelier préremplis, les
             // autres obtiennent une station unique + un atelier prérempli.
-            const ex = firstUsableExercise();
             const groupesFinaux: {
               id: string;
               name: string;
@@ -227,7 +230,7 @@ export default function SessionBuilder({
                   r.assignments.push({
                     group_id: g.id,
                     station_id: station,
-                    variant_id: ex,
+                    variant_id: null,
                   });
                 }
               }
@@ -272,11 +275,11 @@ export default function SessionBuilder({
             base.coach_principal = prefill.coach_par_defaut;
           }
           setPlan(base);
+          saveOnDevice(base);
         } else {
           setPlan(p);
+          saveOnDevice(p);
         }
-        const d = loadDraft();
-        if (d) setPendingDraft(d);
       })
       .catch((e: Error) => live && setLoadError(e.message));
     return () => {
@@ -350,15 +353,9 @@ export default function SessionBuilder({
       0
     );
     setPlan(draft);
-    const t = saveDraft(draft);
-    if (t) setSavedAt(t);
+    saveOnDevice(draft);
     setServerCheck(null);
     setServerTime(null);
-  };
-
-  const firstUsableExercise = (): string | null => {
-    const c = cards.find((x) => x.state !== "INCOMPLETE");
-    return c ? c.id : null;
   };
 
   const addBlock = (kind: SessionPlan["blocks"][number]["kind"]) => {
@@ -370,7 +367,6 @@ export default function SessionBuilder({
         variant_ids: [],
       };
       if (kind === "WORKSHOPS") {
-        const ex = firstUsableExercise();
         block.rounds = [
           {
             work_min: 10,
@@ -378,7 +374,7 @@ export default function SessionBuilder({
             assignments: (draft.groups ?? []).map((g, i) => ({
               group_id: g.id,
               station_id: `station-${i + 1}`,
-              variant_id: ex,
+              variant_id: null,
             })),
           },
         ];
@@ -398,7 +394,7 @@ export default function SessionBuilder({
       const rounds = b.rounds ?? [];
       if (rounds.length === 0) return;
       const last = rounds[rounds.length - 1];
-      b.rounds = [...rounds, structuredClone(last)];
+      b.rounds = [...rounds, nextRotation(last)];
       b.duration_min = b.rounds.reduce(
         (a, r) => a + r.work_min + r.transition_min,
         0
@@ -456,7 +452,6 @@ export default function SessionBuilder({
       setJoueursEquipe(joueursGroupes.length > 0 ? joueursGroupes : null);
       setGroupesSource(eq.groupes);
       updatePlan((d) => {
-        const ex = firstUsableExercise();
         const groupesFinaux: {
           id: string;
           name: string;
@@ -499,7 +494,7 @@ export default function SessionBuilder({
               r.assignments.push({
                 group_id: g.id,
                 station_id: station,
-                variant_id: ex,
+                variant_id: null,
               });
             }
           }
@@ -652,22 +647,20 @@ export default function SessionBuilder({
         avertissements: localCheck.avertissements,
       });
 
-  const pickExercise = (id: string) => {
-    if (!picker) return;
-    updatePlan((draft) => {
-      const b = draft.blocks[picker.blockIndex];
-      if (picker.kind === "slot") {
-        b.rounds![picker.roundIndex].assignments[picker.slotIndex].variant_id = id;
-      } else if (!b.variant_ids.includes(id)) {
-        b.variant_ids.push(id);
-      }
-    });
+  const pickForTarget = (id: string, target: PickerTarget, scope: "station" | "round") => {
+    updatePlan(d => assignExercise(d.blocks[target.blockIndex], target, id, scope));
     setPicker(null);
     setPickerQuery("");
+    setActionMsg("Atelier ajouté à la séance.");
+  };
+
+  const openPicker = (target: PickerTarget) => {
+    setPicker(target);
+    setAssignmentScope("station");
   };
 
   const pickerResults = picker
-    ? selectCards(cards, { query: pickerQuery, includeIncomplete: true })
+    ? selectCards(cards, { tags: view?.tag_taxonomy.tags, query: pickerQuery, includeIncomplete: true })
     : [];
 
   // --- Lot 4 : reprise / export / import / effacement du brouillon. ---
@@ -676,6 +669,11 @@ export default function SessionBuilder({
   // dépendants : résultat serveur, picker, erreur d'import.
   const applyPlan = (p: SessionPlan) => {
     setPlan(clonePlan(p));
+    setSavedAccountPlan(null);
+    setJoueursEquipe(null);
+    setGroupesSource(null);
+    setPresences({});
+    setPropResult(null);
     setServerCheck(null);
     setServerTime(null);
     setServerError(null);
@@ -683,23 +681,13 @@ export default function SessionBuilder({
     setPickerQuery("");
   };
 
-  const resumeDraft = () => {
-    if (!pendingDraft) return;
-    applyPlan(pendingDraft.plan);
-    setSavedAt(pendingDraft.saved_at || null);
-    setPendingDraft(null);
+  const openNewSession = () => {
+    if (!template) return;
+    const created = newSession(template);
+    applyPlan(created);
+    saveOnDevice(created);
     setImportError(null);
-  };
-
-  // Repartir de la trame U8 : le brouillon est effacé (action explicite,
-  // jamais silencieuse) et la trame de départ est réappliquée.
-  const restartFromTrame = () => {
-    if (!initialDraft) return;
-    clearDraft();
-    applyPlan(initialDraft);
-    setSavedAt(null);
-    setPendingDraft(null);
-    setImportError(null);
+    setActionMsg("Nouvelle séance créée. Le brouillon précédent reste dans Mes séances.");
   };
 
   // Export : le plan brut (même contrat que le validateur) en fichier JSON.
@@ -733,10 +721,9 @@ export default function SessionBuilder({
         );
         return;
       }
-      applyPlan(p);
-      const t = saveDraft(p);
-      if (t) setSavedAt(t);
-      setPendingDraft(null);
+      const imported = newSession(p);
+      applyPlan(imported);
+      saveOnDevice(imported);
       setImportError(null);
     };
     reader.onerror = () => setImportError("Lecture du fichier impossible.");
@@ -754,6 +741,7 @@ export default function SessionBuilder({
     setPropResult(null);
     try {
       const ref = await sauvegarderBrouillon(plan.id, plan.title, plan);
+      setSavedAccountPlan(plan);
       setBrouillons((prev) =>
         [...prev.filter((b) => b.id !== ref.id), ref].sort((a, b) =>
           b.saved_at.localeCompare(a.saved_at)
@@ -781,7 +769,9 @@ export default function SessionBuilder({
     try {
       const b = await chargerBrouillon(id);
       applyPlan(b.plan);
-      setSavedAt(b.saved_at);
+      recoverLegacyDraft(b.plan, moi.login);
+      saveOnDevice(b.plan);
+      setSavedAccountPlan(b.plan);
       setCompteMsg(`Brouillon « ${b.titre} » repris dans le constructeur.`);
     } catch (e) {
       setCompteMsg(
@@ -830,101 +820,7 @@ export default function SessionBuilder({
     }
   };
 
-  // Lot 7 — génération + partage PDF d'une proposition validée (vue du
-  // snapshot immuable, D1 lot 5). On charge la proposition complète, on
-  // charge chaque fiche d'atelier référencée (via l'API existante), on
-  // génère le PDF côté client (html2canvas + jsPDF), puis on ouvre la feuille
-  // de partage native. Un fichier absent (supprimé du catalogue) n'empêche
-  // pas la génération : il est signalé dans le PDF (« Fiche non trouvée »).
-  // v1.1 L1 — l'aperçu et le partage partagent ce chargement : la matière
-  // (proposition + fiches + conseils) est chargée une seule fois.
-  const chargerMatiere = (id: number) =>
-    chargerProposition(id).then(async (prop) => {
-      const ids = atelierIdsDuPlan(prop.plan);
-      const fiches: Record<string, Fiche> = {};
-      // Conseils coach (data/coach-cues.json via /api/conseils) : si
-      // l'endpoint est indisponible, le PDF part sans conseils — le partage
-      // reste possible.
-      let conseils: ConseilCoach[] = [];
-      try {
-        conseils = (await fetchConseils()).records;
-      } catch {
-        conseils = [];
-      }
-      await Promise.all(
-        ids.map(async (idFiche) => {
-          try {
-            fiches[idFiche] = await fetchFiche(idFiche);
-          } catch {
-            // fiche manquante → le PDF l'indique, on continue.
-          }
-        })
-      );
-      return { prop, fiches, conseils };
-    });
-
-  type MatierePdf = {
-    prop: Proposition;
-    fiches: Record<string, Fiche>;
-    conseils: ConseilCoach[];
-  };
-
-  const partagerEnPdf = async (p: PropositionRef, matiere?: MatierePdf) => {
-    if (!moi || pdfBusy !== null) return;
-    setPdfBusy(p.id);
-    setPdfMsg(null);
-    setWaHref(null);
-    try {
-      const m = matiere ?? (await chargerMatiere(p.id));
-      const file = await generateSessionPdf(m.prop, moi, m.fiches, m.conseils);
-      const recap = recapTextePlan(m.prop, m.fiches);
-      const mode = await partagerPieceJointe(file, recap);
-      if (mode === "shared") {
-        setPdfMsg("PDF envoyé via la feuille de partage (récap joint).");
-        setWaHref(null);
-      } else if (mode === "text-shared") {
-        setPdfMsg(
-          "Récapitulatif envoyé via la feuille de partage. PDF téléchargé sur votre appareil — à joindre à votre groupe si besoin."
-        );
-        setWaHref(lienWhatsApp(recap));
-      } else if (mode === "downloaded") {
-        setPdfMsg(
-          "Partage non pris en charge ici : PDF téléchargé — à joindre à votre groupe."
-        );
-        setWaHref(lienWhatsApp(recap));
-      }
-      // mode === "cancelled" : l'utilisateur a refermé la feuille, rien à dire.
-    } catch (e) {
-      setPdfMsg(
-        "Échec de la génération du PDF : " +
-          (e instanceof Error ? e.message : "erreur inconnue.")
-      );
-    } finally {
-      setPdfBusy(null);
-    }
-  };
-
-  // v1.1 L1 — aperçu WYSIWYG : on affiche les pages réelles de la pièce qui
-  // sera partagée (renderSheetPages = la voie de rasterisation unique du
-  // PDF). L'aperçu ne contient ni plus, ni moins, que le PDF.
-  const previsualiserPdf = async (p: PropositionRef) => {
-    if (!moi || pdfBusy !== null) return;
-    setPdfBusy(p.id);
-    try {
-      const m = await chargerMatiere(p.id);
-      const { pages } = await renderSheetPages(m.prop, moi, m.fiches, m.conseils);
-      setPdfPreview({ p, ...m, pages });
-    } catch (e) {
-      setPdfMsg(
-        "Échec de l'aperçu du PDF : " +
-          (e instanceof Error ? e.message : "erreur inconnue.")
-      );
-    } finally {
-      setPdfBusy(null);
-    }
-  };
-
-  if (loadError) {
+  if (loadError && !plan) {
     return (
       <div className="empty">
         <h2>Trame de référence indisponible</h2>
@@ -942,24 +838,66 @@ export default function SessionBuilder({
     );
   }
 
+  const targets: { label: string; target: PickerTarget; scope: "round" | "station" }[] = [];
+  if (linkedCard) {
+    for (const [blockIndex, block] of plan.blocks.entries()) {
+      if (block.kind !== "WORKSHOPS") {
+        targets.push({label: block.label, target: {kind: "block", blockIndex}, scope: "round"});
+        continue;
+      }
+      const stations = new Set<string>();
+      for (const [roundIndex, round] of (block.rounds ?? []).entries()) {
+        for (const [slotIndex, slot] of round.assignments.entries()) {
+          const target: PickerTarget = {kind: "slot", blockIndex, roundIndex, slotIndex};
+          if (!stations.has(slot.station_id)) {
+            stations.add(slot.station_id);
+            targets.push({label: block.label + " · station " + slot.station_id + " · tous les tours", target, scope: "station"});
+          }
+          targets.push({label: block.label + " · station " + slot.station_id + " · tour " + (roundIndex + 1), target, scope: "round"});
+        }
+      }
+    }
+  }
+
+  const incompleteTitles = (plan.blocks ?? []).flatMap(block => [
+    ...(block.variant_ids ?? []),
+    ...(block.rounds ?? []).flatMap(r => r.assignments.map(a => a.variant_id)),
+  ]).filter((id): id is string => !!id && cardById[id]?.state === "INCOMPLETE")
+    .map(id => cardById[id].title);
+
   return (
     <div className="seance">
-      {pendingDraft && (
-        <div className="draft-banner" role="alert">
-          <p>
-            Brouillon sauvegardé
-            {pendingDraft.saved_at ? ` le ${savedLabel(pendingDraft.saved_at)}` : ""} —
-            le reprendre, ou repartir de la trame U8 ?
-          </p>
-          <div className="draft-banner-actions">
-            <button className="apply-btn" onClick={resumeDraft}>
-              Reprendre le brouillon
-            </button>
-            <button className="reset-btn" onClick={restartFromTrame}>
-              Repartir de la trame U8
-            </button>
-          </div>
+      <header className="seance-heading">
+        {plan.source_proposition_id != null && <p>Variante de la proposition n°{plan.source_proposition_id}</p>}
+        <p role="status">{saveError ? "Sauvegarde sur cet appareil indisponible. Exportez la séance pour la conserver."
+          : savedAt ? "Enregistrée sur cet appareil" : "Enregistrement sur cet appareil en attente"}
+          {moi && (savedAccountPlan && JSON.stringify(savedAccountPlan) === JSON.stringify(plan)
+            ? " · Enregistrée sur mon compte" : " · Version actuelle à enregistrer sur mon compte")}
+        </p>
+        {actionMsg && <p role="status">{actionMsg}</p>}
+        {loadError && <p>Trame indisponible. Votre séance enregistrée reste accessible.</p>}
+        <div className="session-actions">
+          {moi && <button disabled={compteBusy} onClick={() => void saveToAccount()}>Enregistrer sur mon compte</button>}
+          {onTerrain && <button onClick={() => onTerrain(plan)}>Vue terrain</button>}
         </div>
+      </header>
+      {linkedCard && (
+        <section className="seance-block" aria-label="Ajouter la fiche à la séance">
+          <h2>Ajouter « {linkedCard.title} »</h2>
+          <label className="field">Bloc ou station
+            <select className="select-input" value={destination} onChange={e => setDestination(e.target.value)}>
+              <option value="">Choisir la destination…</option>
+              {targets.map((entry, i) => <option key={i} value={i}>{entry.label}</option>)}
+            </select>
+          </label>
+          <button className="apply-btn" disabled={destination === ""} onClick={() => {
+            const entry = targets[Number(destination)];
+            if (!entry) return;
+            pickForTarget(linkedCard.id, entry.target, entry.scope);
+            setLinkedCard(null);
+          }}>Ajouter à ce bloc</button>
+          <button className="reset-btn" onClick={() => setLinkedCard(null)}>Annuler</button>
+        </section>
       )}
       <section className="seance-head">
         <label className="field">
@@ -970,6 +908,11 @@ export default function SessionBuilder({
             value={plan.title}
             onChange={(e) => updatePlan((d) => void (d.title = e.target.value))}
           />
+        </label>
+        <label className="field">
+          <span className="field-label">Objectif de la séance</span>
+          <input className="text-input" value={plan.objective ?? ""}
+            onChange={(e) => updatePlan(d => { d.objective = e.target.value; })} />
         </label>
         <div className="field-row">
           <label className="field">
@@ -1224,6 +1167,21 @@ export default function SessionBuilder({
         <ol className="timeline">
           {plan.blocks.map((b, bi) => (
             <li className="seance-block" key={bi}>
+              <details>
+                <summary>{bi + 1}. {b.label || KIND_LABELS[b.kind]} · {b.duration_min == null ? "Durée à préciser" : b.duration_min + " min"}</summary>
+              <div className="check-actions">
+                <button disabled={bi === 0} onClick={() => updatePlan(d => {
+                  const [moved] = d.blocks.splice(bi, 1);
+                  d.blocks.splice(bi - 1, 0, moved);
+                })}>Monter</button>
+                <button disabled={bi + 1 === plan.blocks.length} onClick={() => updatePlan(d => {
+                  const [moved] = d.blocks.splice(bi, 1);
+                  d.blocks.splice(bi + 1, 0, moved);
+                })}>Descendre</button>
+                <button onClick={() => updatePlan(d => {
+                  d.blocks.splice(bi + 1, 0, structuredClone(d.blocks[bi]));
+                })}>Dupliquer le bloc</button>
+              </div>
               <div className="seance-block-head">
                 <span className={"kind-badge kind-" + b.kind}>{KIND_LABELS[b.kind] ?? b.kind}</span>
                 <input
@@ -1238,7 +1196,9 @@ export default function SessionBuilder({
                 <button
                   className="block-delete"
                   aria-label={`Supprimer le bloc ${b.label}`}
-                  onClick={() => removeBlock(bi)}
+                  onClick={() => {
+                    if (window.confirm("Retirer ce bloc de la séance ?")) removeBlock(bi);
+                  }}
                 >
                   ×
                 </button>
@@ -1339,7 +1299,7 @@ export default function SessionBuilder({
                           className="slot-row"
                           key={si}
                           onClick={() =>
-                            setPicker({ kind: "slot", blockIndex: bi, roundIndex: ri, slotIndex: si })
+                            openPicker({ kind: "slot", blockIndex: bi, roundIndex: ri, slotIndex: si })
                           }
                         >
                           <span className="slot-who">
@@ -1404,11 +1364,12 @@ export default function SessionBuilder({
                       ))}
                     </div>
                   )}
-                  <button className="add-round-btn" onClick={() => setPicker({ kind: "block", blockIndex: bi })}>
+                  <button className="add-round-btn" onClick={() => openPicker({ kind: "block", blockIndex: bi })}>
                     + Exercice
                   </button>
                 </div>
               )}
+              </details>
             </li>
           ))}
         </ol>
@@ -1423,10 +1384,15 @@ export default function SessionBuilder({
         </div>
       </section>
 
-      {(plan.pending_decisions?.length || plan.note) && (
-        <section className="seance-notes">
-          <h2>À confirmer (gabarit)</h2>
-          {plan.note && <p className="note-text">{plan.note}</p>}
+      <section className="seance-notes">
+        <h2>À préparer avant le terrain</h2>
+        {incompleteTitles.length > 0 && <p className="check-warn-text">
+          Fiche à compléter avant utilisation : {[...new Set(incompleteTitles)].join(", ")}.
+        </p>}
+        <label className="field">Consignes et réglages pour cette séance
+          <textarea className="text-input" value={plan.note ?? ""}
+            onChange={e => updatePlan(d => { d.note = e.target.value; })} />
+        </label>
           {plan.pending_decisions?.length ? (
             <ul>
               {plan.pending_decisions.map((d, i) => (
@@ -1434,13 +1400,12 @@ export default function SessionBuilder({
               ))}
             </ul>
           ) : null}
-        </section>
-      )}
+      </section>
 
       <section className="seance-check">
-        <h2>Contrôles structurels</h2>
-        {localCheck.valide ? (
-          <p className="check-ok">Séance cohérente : aucun contrôle bloquant.</p>
+        <h2>Vérification des durées et des affectations</h2>
+        {!view ? <p>Catalogue indisponible. Les références des ateliers pourront être vérifiées à la reconnexion.</p> : localCheck.valide ? (
+          <p className="check-ok">Les durées et les affectations sont cohérentes.</p>
         ) : (
           <ul className="check-errs">
             {localCheck.erreurs.map((e, i) => (
@@ -1457,7 +1422,7 @@ export default function SessionBuilder({
         )}
         <div className="check-actions">
           <button className="apply-btn" onClick={runServerCheck} disabled={checking}>
-            {checking ? "Vérification en cours…" : "Vérifier (serveur)"}
+            {checking ? "Vérification en cours…" : "Vérifier sur le serveur"}
           </button>
         </div>
         {serverError && <p className="check-err-text">Vérification serveur impossible : {serverError}</p>}
@@ -1491,10 +1456,11 @@ export default function SessionBuilder({
       <section className="seance-save">
         <h2>Sauvegarde et reprise</h2>
         <p className="save-status" aria-live="polite">
-          {savedAt
+          {saveError ? "Échec de la sauvegarde sur cet appareil." : savedAt
             ? `Brouillon sauvegardé le ${savedLabel(savedAt)} (ce navigateur).`
             : "Aucun brouillon sauvegardé pour l'instant."}
         </p>
+        {plan.groups.some(g => g.joueurs?.length) && <p>La sauvegarde JSON inclut les noms saisis. Pour les autres éducateurs, utilisez la fiche de terrain.</p>}
         <div className="check-actions">
           <button className="apply-btn" onClick={exportDraft}>
             ⬇ Exporter (JSON)
@@ -1502,8 +1468,8 @@ export default function SessionBuilder({
           <button className="reset-btn" onClick={() => fileRef.current?.click()}>
             ⬆ Importer (JSON)
           </button>
-          <button className="reset-btn" onClick={restartFromTrame}>
-            Effacer et repartir de la trame U8
+          <button className="reset-btn" onClick={openNewSession} disabled={!template}>
+            Créer une autre séance U8
           </button>
         </div>
         <input
@@ -1556,7 +1522,9 @@ export default function SessionBuilder({
                       </button>
                       <button
                         className="danger"
-                        onClick={() => void supprimerDuCompte(b.id)}
+                        onClick={() => {
+                          if (window.confirm("Supprimer ce brouillon du compte ?")) void supprimerDuCompte(b.id);
+                        }}
                         disabled={compteBusy}
                       >
                         Supprimer
@@ -1569,48 +1537,33 @@ export default function SessionBuilder({
             {propositions.length > 0 && (
               <div className="compte-liste">
                 <h4>Mes propositions</h4>
-                {pdfMsg && (
-                  <p className="save-status" aria-live="polite">
-                    {pdfMsg}
-                  </p>
-                )}
-                {waHref && (
-                  <a
-                    className="share-link"
-                    href={waHref}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Ouvrir WhatsApp avec le récapitulatif
-                  </a>
-                )}
                 {propositions.map((p) => (
                   <div className="compte-ligne" key={p.id}>
                     <span className="compte-ligne-titre">
                       {p.titre}{" "}
                       {p.valide ? (
-                        <span className="badge badge-green">valide</span>
+                        <span className="badge badge-green">Structure cohérente</span>
                       ) : (
-                        <span className="badge badge-red">non valide</span>
+                        <span className="badge badge-red">Structure à corriger</span>
                       )}
                       <small>{savedLabel(p.saved_at)}</small>
                     </span>
-                    {p.valide && (
-                      <span className="compte-ligne-actions">
-                        <button
-                          onClick={() => void previsualiserPdf(p)}
-                          disabled={pdfBusy === p.id || compteBusy}
-                        >
-                          Aperçu
-                        </button>
-                        <button
-                          onClick={() => void partagerEnPdf(p)}
-                          disabled={pdfBusy === p.id || compteBusy}
-                        >
-                          {pdfBusy === p.id ? "Génération…" : "Partager en PDF"}
-                        </button>
-                      </span>
-                    )}
+                    <button disabled={compteBusy} onClick={async () => {
+                      setCompteBusy(true);
+                      try {
+                        const source = await chargerProposition(p.id);
+                        const copy = duplicateSession(source.plan, source.id);
+                        applyPlan(copy);
+                        saveOnDevice(copy);
+                        setActionMsg("Variante créée à partir de la proposition n°" + source.id + ".");
+                        window.scrollTo({top: 0});
+                      } catch (e) {
+                        setCompteMsg(e instanceof Error ? e.message : "Reprise impossible.");
+                      } finally {
+                        setCompteBusy(false);
+                      }
+                    }}>Utiliser comme base</button>
+                    {p.valide && <ProposalPdf moi={moi} proposition={p} disabled={compteBusy}/>}
                   </div>
                 ))}
               </div>
@@ -1619,7 +1572,7 @@ export default function SessionBuilder({
               <div className="seance-server-result">
                 <p className="check-ok">
                   Proposition n°{propResult.id} enregistrée —{" "}
-                  {propResult.valide ? "valide" : "non valide"} :{" "}
+                  {propResult.valide ? "structure cohérente" : "structure à corriger"} :{" "}
                   {propResult.erreurs.length} erreur
                   {propResult.erreurs.length > 1 ? "s" : ""},{" "}
                   {propResult.avertissements.length} avertissement
@@ -1635,19 +1588,30 @@ export default function SessionBuilder({
           </div>
         ) : (
           <p className="compte-invite">
-            <a href="/connexion">Connectez-vous</a> pour garder vos brouillons
-            et vos propositions sur votre compte, accessibles depuis tout
-            appareil.
+            <button type="button" className="reset-btn" onClick={() => {
+              if (prepareGuestTransfer(plan)) window.location.assign("/connexion?retour=brouillon");
+              else setImportError("Le stockage de ce téléphone est indisponible. Exportez votre brouillon avant de vous connecter.");
+            }}>Se connecter avec ce brouillon</button>
           </p>
         )}
       </section>
 
       {picker && (
-        <>
-          <div className="sheet-backdrop" onClick={() => setPicker(null)} />
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="Choisir un exercice">
-            <div className="sheet-handle" aria-hidden="true" />
-            <h2>Choisir un exercice</h2>
+        <Sheet title="Choisir un exercice" onClose={() => setPicker(null)}>
+            {picker.kind === "slot" && (
+              <label className="field">Appliquer le choix à
+                <select className="select-input" value={assignmentScope}
+                  onChange={e => setAssignmentScope(e.target.value as "station" | "round")}>
+                  <option value="station">Cette station, toutes les rotations</option>
+                  <option value="round">Cette rotation uniquement</option>
+                </select>
+              </label>
+            )}
+            {onBrowseExercises && <button className="filters-btn" onClick={() => {
+              const target = picker;
+              setPicker(null);
+              onBrowseExercises(card => pickForTarget(card.id, target, assignmentScope));
+            }}>Parcourir les fiches et les filtres</button>}
             <input
               className="search-input"
               type="search"
@@ -1662,7 +1626,7 @@ export default function SessionBuilder({
                 <div className="picker-item" key={c.id}>
                   <button
                     className="picker-row"
-                    onClick={() => pickExercise(c.id)}
+                    onClick={() => pickForTarget(c.id, picker, assignmentScope)}
                   >
                     <span className="card-title">{c.title}</span>
                     <span className="picker-meta">
@@ -1672,82 +1636,13 @@ export default function SessionBuilder({
                       {cardDurationLabel(c.planning_min_seconds, c.planning_max_seconds, c.duration_status)}
                     </span>
                   </button>
-                  {c.media.video && (
-                    <a
-                      className="picker-video"
-                      href={c.media.video.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      ▶ Voir la vidéo
-                    </a>
-                  )}
+                  <ExerciseMedia card={c} compact />
                 </div>
               ))}
             </div>
-            <div className="sheet-footer">
-              <button className="reset-btn" onClick={() => setPicker(null)}>
-                Fermer
-              </button>
-            </div>
-          </div>
-        </>
+        </Sheet>
       )}
-      {pdfPreview && (
-        <>
-          <div
-            className="sheet-backdrop"
-            onClick={() => {
-              if (pdfBusy === null) setPdfPreview(null);
-            }}
-          />
-          <div
-            className="sheet pdf-preview"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Aperçu de la fiche PDF"
-          >
-            <div className="sheet-handle" aria-hidden="true" />
-            <h2>Aperçu — fiche PDF</h2>
-            <p className="pdf-preview-note">
-              Ce que vous voyez est exactement la pièce qui sera partagée
-              ({pdfPreview.pages.length} page
-              {pdfPreview.pages.length > 1 ? "s" : ""}), sans les noms de
-              joueurs.
-            </p>
-            <div className="pdf-preview-pages">
-              {pdfPreview.pages.map((pg, i) => (
-                <img
-                  key={i}
-                  className="pdf-preview-page"
-                  src={pg.data}
-                  alt={`Page ${i + 1} de la fiche PDF`}
-                />
-              ))}
-            </div>
-            <div className="sheet-footer">
-              <button className="reset-btn" onClick={() => setPdfPreview(null)}>
-                Fermer
-              </button>
-              <button
-                className="apply-btn"
-                onClick={() => {
-                  const m: MatierePdf = {
-                    prop: pdfPreview.prop,
-                    fiches: pdfPreview.fiches,
-                    conseils: pdfPreview.conseils,
-                  };
-                  const ref = pdfPreview.p;
-                  setPdfPreview(null);
-                  void partagerEnPdf(ref, m);
-                }}
-              >
-                Partager en PDF
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+
     </div>
   );
 }

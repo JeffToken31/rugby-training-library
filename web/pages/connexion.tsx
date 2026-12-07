@@ -3,7 +3,8 @@
 // le lire — on renvoie simplement vers « / » qui recharge /api/moi.
 
 import { useEffect, useState } from "react";
-import { connecter, fetchMoi, inscrire, listerClubs, seDeconnecter, type Moi } from "../lib/auth";
+import { takeGuestTransfer } from "../lib/draft";
+import { confirmerDeconnexion, connecter, fetchMoi, inscrire, listerClubs, seDeconnecter, type Moi } from "../lib/auth";
 
 type Mode = "login" | "inscription";
 
@@ -73,7 +74,8 @@ export default function Connexion() {
   const deconnexion = async () => {
     setErreur(null);
     try {
-      await seDeconnecter();
+      if (!moi || !confirmerDeconnexion(moi.login)) return;
+      await seDeconnecter(moi.login);
       setMoi(null);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Déconnexion impossible.");
@@ -111,7 +113,13 @@ export default function Connexion() {
       }
       // Redirection complète : le cookie est posé par le serveur, la page
       // principale recharge l'identité via /api/moi.
-      window.location.href = "/";
+      const destination = new URLSearchParams(location.search).get("retour");
+      if (destination === "brouillon") {
+        const transferred = takeGuestTransfer(id);
+        window.location.replace(transferred ? "/#preparer" : "/#seances");
+        return;
+      }
+      window.location.replace(destination === "equipe" ? "/club" : destination === "seances" ? "/#seances" : "/");
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Opération impossible.");
       setEnCours(false);
@@ -241,8 +249,7 @@ export default function Connexion() {
                     ))}
                   </datalist>
                   <small className="connexion-aide">
-                    Le club regroupe l’espace partagé de votre club : coachs,
-                    équipes et joueurs. Saisissez la même orthographe que le
+                    Les membres partagent le répertoire des joueurs et les réglages du club. Vos équipes et vos séances sont rattachées à votre compte. Saisissez la même orthographe que le
                     reste du club pour rejoindre le même espace.
                   </small>
                 </label>

@@ -20,7 +20,7 @@ def lire(chemin: str) -> str:
 class VueMaCategorieFrontTests(unittest.TestCase):
     def test_page_club_porte_la_bascule_tout(self):
         page = lire("web/pages/club.tsx")
-        self.assertIn("Voir tout le club", page)
+        self.assertIn("Voir toutes mes catégories", page)
         self.assertIn("Voir ma catégorie", page)
         self.assertIn("equipesVisibles", page)
 

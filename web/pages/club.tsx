@@ -37,6 +37,7 @@ import {
 import type { Equipe, GroupeEquipe } from "../lib/types";
 import { equipesVisibles } from "../lib/club-view";
 import { ecrirePrefill } from "../lib/prefill";
+import WorkspaceNav from "../components/WorkspaceNav";
 import { appliquerThemeClub } from "../lib/theme";
 
 // Miroir de la liste contrôlée du lot club (app_store.py CATEGORIES).
@@ -273,6 +274,10 @@ function EquipeCard({
         </button>
       </div>
 
+      <button type="button" className="club-prep" onClick={preparer}>
+        Préparer une séance
+      </button>
+
       <div className="club-team-zones">
         <section className="club-zone" aria-labelledby={`joueurs-${eq.id}`}>
           <h3 className="club-zone-title" id={`joueurs-${eq.id}`}>
@@ -407,14 +412,13 @@ function EquipeCard({
         </p>
       )}
 
-      <button type="button" className="club-prep" onClick={preparer}>
-        Préparer une séance
-      </button>
+
     </div>
   );
 }
 
 export default function Club() {
+  const [preparationError, setPreparationError] = useState("");
   const [moi, setMoi] = useState<Moi | null>(null);
   const [verifie, setVerifie] = useState(false);
   const [coachs, setCoachs] = useState<CoachRef[]>([]);
@@ -677,21 +681,27 @@ export default function Club() {
       ).then((maj) => setEquipes((liste) => liste.map((x) => (x.id === maj.id ? maj : x))));
 
   const preparer = (eq: Equipe) => {
-    ecrirePrefill({
-      team: {
-        id: eq.id,
-        nom: eq.nom,
-        club: eq.club,
-        categorie: eq.categorie,
-        effectif: eq.effectif,
-      },
-      joueurs: eq.joueurs,
-      groupes: eq.groupes,
-      coach_par_defaut: eq.coachs[0] ?? moi?.login ?? null,
-    });
+    if (!moi) return;
+    try {
+      ecrirePrefill({
+        team: {
+          id: eq.id,
+          nom: eq.nom,
+          club: eq.club,
+          categorie: eq.categorie,
+          effectif: eq.effectif,
+        },
+        joueurs: eq.joueurs,
+        groupes: eq.groupes,
+        coach_par_defaut: eq.coachs[0] ?? moi.login,
+      }, moi.login);
+    } catch {
+      setPreparationError("Le transfert de cette équipe nécessite le stockage de cet onglet. Réactivez-le ou préparez une séance depuis Mes séances.");
+      return;
+    }
     // Navigation complète : la page principale consomme le snapshot à
     // l'ouverture (lib/prefill.ts, consommation unique).
-    window.location.href = "/";
+    window.location.href = "/#preparer";
   };
 
   // Équipes groupées par catégorie (ordre CATEGORIES, « Sans catégorie » à la
@@ -726,17 +736,19 @@ export default function Club() {
           <a className="back-btn" href="/" aria-label="Retour au catalogue">
             ←
           </a>
-          <h1 className="app-title">Club</h1>
+          <h1 className="app-title">Mon équipe</h1>
         </div>
+        <WorkspaceNav active="equipe"/>
       </header>
 
       <main className="app-main">
+        {preparationError && <p role="alert">{preparationError}</p>}
         {verifie && !moi ? (
           <div className="connexion-card">
             <p>
               Connectez-vous pour voir les coachs et les équipes de votre club.
             </p>
-            <a className="connexion-submit" href="/connexion">
+            <a className="connexion-submit" href="/connexion?retour=equipe">
               Se connecter
             </a>
           </div>
@@ -761,184 +773,13 @@ export default function Club() {
                     aria-pressed={vueTout}
                     onClick={() => setVueTout((v) => !v)}
                   >
-                    {vueTout ? "Voir ma catégorie" : "Voir tout le club"}
+                    {vueTout ? "Voir ma catégorie" : "Voir toutes mes catégories"}
                   </button>
                 </>
               )}
             </section>
 
-            <section className="club-section" aria-labelledby="titre-identite">
-              <h2 id="titre-identite" className="club-section-title">
-                Identité du club
-              </h2>
-              <p className="club-note">
-                Logo et couleurs du club, affichés sur toute l'application par
-                tous les comptes du club. Logo en PNG ou SVG statique,
-                500 Ko maximum.
-              </p>
-
-              <div className="club-logo-row">
-                {(logoPreview || logoUri) && (
-                  <img
-                    className="club-logo-preview"
-                    src={logoPreview ?? logoUri!}
-                    alt="Aperçu du logo du club"
-                  />
-                )}
-                <button
-                  type="button"
-                  className="club-file-btn"
-                  onClick={() => document.getElementById("logo-fichier")?.click()}
-                >
-                  Choisir un logo
-                </button>
-                <input
-                  id="logo-fichier"
-                  type="file"
-                  accept="image/png,image/svg+xml"
-                  style={{ display: "none" }}
-                  aria-hidden="true"
-                  onChange={(e) => choisirLogo(e.target.files?.[0] ?? null)}
-                />
-                {logoNom && <span className="club-logo-fichier">{logoNom}</span>}
-                {(logoFile || logoB64) && (
-                  <button type="button" className="club-logo-remove" onClick={retirerLogo}>
-                    Retirer
-                  </button>
-                )}
-              </div>
-
-              <CouleurSlot
-                id="p1"
-                label="Couleur 1 (principale) — boutons, focus"
-                valeur={couleurs.primary}
-                onChange={(v) => setCouleurs((c) => ({ ...c, primary: v }))}
-              />
-              <CouleurSlot
-                id="p2"
-                label="Couleur 2 (douce, optionnelle) — badges, fonds"
-                valeur={couleurs.secondary}
-                onChange={(v) => setCouleurs((c) => ({ ...c, secondary: v }))}
-              />
-              <CouleurSlot
-                id="p3"
-                label="Couleur 3 (accent, optionnelle) — liens"
-                valeur={couleurs.accent}
-                onChange={(v) => setCouleurs((c) => ({ ...c, accent: v }))}
-              />
-              <p className="club-note">
-                Couleurs 2 et 3 : laissez le champ hexadécimal vide pour les
-                retirer (une valeur dérivée de la couleur 1 est utilisée à la
-                place).
-              </p>
-
-              <div className="club-identite-actions">
-                <button
-                  type="button"
-                  className="club-file-btn"
-                  disabled={themeEnCours}
-                  onClick={() => void enregistrerIdentite()}
-                >
-                  {themeEnCours ? "Enregistrement…" : "Enregistrer l'identité"}
-                </button>
-              </div>
-              {themeMsg && (
-                <p className="club-err" role="alert">
-                  {themeMsg}
-                </p>
-              )}
-            </section>
-
-            <section className="club-section" aria-labelledby="titre-coachs">
-              <h2 id="titre-coachs" className="club-section-title">
-                Coachs
-              </h2>
-              {coachsErr ? (
-                <p className="club-err" role="alert">
-                  {coachsErr}
-                </p>
-              ) : coachs.length > 0 ? (
-                <ul className="coach-list">
-                  {coachs.map((c) => (
-                    <li key={c.nom} className="coach-row">
-                      <span className="coach-name">{c.nom}</span>
-                      {c.club && <span className="coach-club">{c.club}</span>}
-                      {c.login ? (
-                        <span className="club-badge">compte</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="chip-x"
-                          aria-label={`Retirer ${c.nom}`}
-                          onClick={() => void retirerCoach(c)}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="club-note">
-                  Aucun coach pour l'instant : ajoutez les coachs sans compte en
-                  bas de section.
-                </p>
-              )}
-              <div className="coach-add-row">
-                <input
-                  type="text"
-                  placeholder="Ajouter un coach par son nom"
-                  value={nomCoach}
-                  maxLength={80}
-                  onChange={(e) => setNomCoach(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void ajouterCoachNom();
-                    }
-                  }}
-                />
-                <button type="button" disabled={coachEnCours} onClick={() => void ajouterCoachNom()}>
-                  Ajouter
-                </button>
-              </div>
-              {coachMsg && (
-                <p className="club-err" role="alert">
-                  {coachMsg}
-                </p>
-              )}
-            </section>
-
-            <section className="club-section" aria-labelledby="titre-joueurs">
-              <h2 id="titre-joueurs" className="club-section-title">
-                Joueurs du club
-              </h2>
-              {joueursErr ? (
-                <p className="club-err" role="alert">
-                  {joueursErr}
-                </p>
-              ) : joueurs.length > 0 ? (
-                <>
-                  <p className="club-note">
-                    Magasin du club, en lecture seule ici : le gestionnaire
-                    ajoute et retire les joueurs, les coachs les lisent.
-                    Prénom + nom uniquement (RGPD v1.1).
-                  </p>
-                  <div className="club-players">
-                    {joueurs.map((nom) => (
-                      <span key={nom} className="player-chip">
-                        {nom}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="club-note">
-                  Aucun joueur inscrit pour le club pour l'instant.
-                </p>
-              )}
-            </section>
-
+            <p className="club-note">Vos équipes sont enregistrées sur votre compte. Le répertoire des joueurs est commun au club.</p>
             {equipesErr ? (
               <p className="club-err" role="alert">
                 {equipesErr}
@@ -1016,6 +857,174 @@ export default function Club() {
                   </section>
                 ))
             )}
+            <section className="club-section" aria-labelledby="titre-coachs">
+              <h2 id="titre-coachs" className="club-section-title">
+                Coachs
+              </h2>
+              {coachsErr ? (
+                <p className="club-err" role="alert">
+                  {coachsErr}
+                </p>
+              ) : coachs.length > 0 ? (
+                <ul className="coach-list">
+                  {coachs.map((c) => (
+                    <li key={c.nom} className="coach-row">
+                      <span className="coach-name">{c.nom}</span>
+                      {c.club && <span className="coach-club">{c.club}</span>}
+                      {c.login ? (
+                        <span className="club-badge">compte</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="chip-x"
+                          aria-label={`Retirer ${c.nom}`}
+                          onClick={() => void retirerCoach(c)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="club-note">
+                  Aucun coach pour l'instant : ajoutez les coachs sans compte en
+                  bas de section.
+                </p>
+              )}
+              <div className="coach-add-row">
+                <input
+                  type="text"
+                  placeholder="Ajouter un coach par son nom"
+                  value={nomCoach}
+                  maxLength={80}
+                  onChange={(e) => setNomCoach(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void ajouterCoachNom();
+                    }
+                  }}
+                />
+                <button type="button" disabled={coachEnCours} onClick={() => void ajouterCoachNom()}>
+                  Ajouter
+                </button>
+              </div>
+              {coachMsg && (
+                <p className="club-err" role="alert">
+                  {coachMsg}
+                </p>
+              )}
+            </section>
+
+            <section className="club-section" aria-labelledby="titre-joueurs">
+              <h2 id="titre-joueurs" className="club-section-title">
+                Joueurs du club
+              </h2>
+              {joueursErr ? (
+                <p className="club-err" role="alert">
+                  {joueursErr}
+                </p>
+              ) : joueurs.length > 0 ? (
+                <>
+                  <p className="club-note">
+                    Répertoire partagé du club. Cette vue affiche les prénoms et noms des joueurs.
+                  </p>
+                  <div className="club-players">
+                    {joueurs.map((nom) => (
+                      <span key={nom} className="player-chip">
+                        {nom}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="club-note">
+                  Aucun joueur inscrit pour le club pour l'instant.
+                </p>
+              )}
+            </section>
+
+            <details className="club-section">
+              <summary className="club-section-title">Réglages du club · logo et couleurs</summary>
+              <p className="club-note">
+                Logo et couleurs du club, affichés sur toute l'application par
+                tous les comptes du club. Logo en PNG ou SVG statique,
+                500 Ko maximum.
+              </p>
+
+              <div className="club-logo-row">
+                {(logoPreview || logoUri) && (
+                  <img
+                    className="club-logo-preview"
+                    src={logoPreview ?? logoUri!}
+                    alt="Aperçu du logo du club"
+                  />
+                )}
+                <button
+                  type="button"
+                  className="club-file-btn"
+                  onClick={() => document.getElementById("logo-fichier")?.click()}
+                >
+                  Choisir un logo
+                </button>
+                <input
+                  id="logo-fichier"
+                  type="file"
+                  accept="image/png,image/svg+xml"
+                  style={{ display: "none" }}
+                  aria-hidden="true"
+                  onChange={(e) => choisirLogo(e.target.files?.[0] ?? null)}
+                />
+                {logoNom && <span className="club-logo-fichier">{logoNom}</span>}
+                {(logoFile || logoB64) && (
+                  <button type="button" className="club-logo-remove" onClick={retirerLogo}>
+                    Retirer
+                  </button>
+                )}
+              </div>
+
+              <CouleurSlot
+                id="p1"
+                label="Couleur 1 (principale) — boutons, focus"
+                valeur={couleurs.primary}
+                onChange={(v) => setCouleurs((c) => ({ ...c, primary: v }))}
+              />
+              <CouleurSlot
+                id="p2"
+                label="Couleur 2 (douce, optionnelle) — badges, fonds"
+                valeur={couleurs.secondary}
+                onChange={(v) => setCouleurs((c) => ({ ...c, secondary: v }))}
+              />
+              <CouleurSlot
+                id="p3"
+                label="Couleur 3 (accent, optionnelle) — liens"
+                valeur={couleurs.accent}
+                onChange={(v) => setCouleurs((c) => ({ ...c, accent: v }))}
+              />
+              <p className="club-note">
+                Couleurs 2 et 3 : laissez le champ hexadécimal vide pour les
+                retirer (une valeur dérivée de la couleur 1 est utilisée à la
+                place).
+              </p>
+
+              <div className="club-identite-actions">
+                <button
+                  type="button"
+                  className="club-file-btn"
+                  disabled={themeEnCours}
+                  onClick={() => void enregistrerIdentite()}
+                >
+                  {themeEnCours ? "Enregistrement…" : "Enregistrer l'identité"}
+                </button>
+              </div>
+              {themeMsg && (
+                <p className="club-err" role="alert">
+                  {themeMsg}
+                </p>
+              )}
+            </details>
+
           </>
         ) : (
           <p className="club-loading">Chargement…</p>

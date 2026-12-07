@@ -2234,3 +2234,33 @@ input {
 .club-identite-actions {
   margin-top: 16px;
 }
+
+.workspace-nav, .session-actions, .sessions-heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.workspace-nav { margin-top: 6px; border-top: 1px solid var(--line); }
+.workspace-nav a {
+  flex: 1; min-height: 44px; display: grid; place-items: center;
+  font-weight: 600; text-decoration: none; color: var(--ink-2);
+  border-bottom: 3px solid transparent;
+}
+.workspace-nav [aria-current] { border-color: var(--accent); color: var(--ink); }
+.catalogue-tools { margin-bottom: 14px; }
+.sessions-heading { justify-content: space-between; flex-wrap: wrap; }
+.my-sessions h2, .session-item h4 { margin: 0; }
+.my-sessions h3 { margin: 1.4em 0 .45em; }
+.session-item {
+  margin-bottom: 10px; padding: 14px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--panel, var(--bg));
+}
+.session-item small, .bottom-cta small { color: var(--ink-2); }
+.bottom-cta small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-actions { flex-wrap: wrap; margin-top: 10px; }
+.session-actions button, .tag-suggestion, .return-editor button, .primary-action {
+  min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;
+}
+.primary-action { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+summary.club-section-title { cursor: pointer; min-height: 44px; }

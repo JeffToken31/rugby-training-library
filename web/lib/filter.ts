@@ -1,27 +1,20 @@
-// Miroir exact de webapp.select_catalogue / webapp.fold (lui-même miroir de
-// exercise_tags.select) : même sémantique all/any, mêmes champs de recherche,
-// insensible aux accents. Le corpus restant petit, le filtrage côté client
-// demeure bien en deçà de l'objectif de 300 ms.
+import type { Card, Tag } from "./types";
 
-import type { Card } from "./types";
-
-// webapp.fold : minuscules + sans accents (« é » et « e » tombent ensemble).
+// Même normalisation que webapp.fold, y compris les apostrophes de clavier mobile.
 export function fold(text: string | null | undefined): string {
-  if (!text) return "";
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return (text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae")
+    .replace(/[’‘']/g, " ").replace(/\s+/g, " ").trim();
 }
 
-// _search_match : titre, original_title ou résumé.
-export function searchMatch(queryFolded: string, c: Card): boolean {
-  return (
-    fold(c.title).includes(queryFolded) ||
-    fold(c.original_title).includes(queryFolded) ||
-    fold(c.summary).includes(queryFolded)
-  );
+export function findMatchingTag(query: string, tags: Tag[]): Tag | undefined {
+  const value = fold(query);
+  return value ? tags.find((tag) => fold(tag.label) === value) : undefined;
 }
 
 export interface FilterOptions {
   query?: string;
+  tags?: Tag[];
   tagIds?: string[];
   match?: "all" | "any";
   includeIncomplete?: boolean;
@@ -29,17 +22,17 @@ export interface FilterOptions {
 }
 
 export function selectCards(cards: Card[], opts: FilterOptions = {}): Card[] {
-  const wanted = (opts.tagIds ?? []).filter((t) => t !== "");
+  const wanted = (opts.tagIds ?? []).filter(Boolean);
   const match = opts.match ?? "all";
-  const qf = opts.query ? fold(opts.query) : "";
-  const out: Card[] = [];
-  for (const c of cards) {
-    if (!opts.includeIncomplete && !c.default_visible) continue;
-    if (opts.usage && !c.session_uses.includes(opts.usage)) continue;
-    if (wanted.length > 0 && match === "all" && !wanted.every((t) => c.tag_ids.includes(t))) continue;
-    if (wanted.length > 0 && match === "any" && !wanted.some((t) => c.tag_ids.includes(t))) continue;
-    if (qf && !searchMatch(qf, c)) continue;
-    out.push(c);
-  }
-  return out;
+  const terms = fold(opts.query).split(" ").filter(Boolean);
+  const labels = new Map((opts.tags ?? []).map((tag) => [tag.id, tag.label]));
+  return cards.filter((card) => {
+    if (!opts.includeIncomplete && !card.default_visible) return false;
+    if (opts.usage && !card.session_uses.includes(opts.usage)) return false;
+    if (wanted.length && match === "all" && !wanted.every((id) => card.tag_ids.includes(id))) return false;
+    if (wanted.length && match === "any" && !wanted.some((id) => card.tag_ids.includes(id))) return false;
+    if (!terms.length) return true;
+    const searchText = fold([card.title, card.original_title, card.summary, ...card.tag_ids.map((id) => labels.get(id))].join(" "));
+    return terms.every((term) => searchText.includes(term));
+  });
 }

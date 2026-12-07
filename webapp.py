@@ -10,7 +10,7 @@ Routes :
   GET /api/catalogue          → vue complète (fiches + taxonomie + familles
                                 + échauffements + politique inconnus)
   GET /api/recherche?q=...    → même liste de fiches, filtrée (titre,
-                                original_title, résumé ; insensible aux
+                                original_title, résumé, libellés de tags ; insensible aux
                                 accents) ; paramètres optionnels :
                                 tags=<id,id>, match=all|any,
                                 include_incomplete=true, usage=WARMUP
@@ -154,17 +154,20 @@ def fold(text):
     """Minuscules + sans accents : « é » et « e » tombent ensemble."""
     if not text:
         return ""
-    return unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode("ascii").lower()
+    normalized = unicodedata.normalize("NFD", text).lower()
+    normalized = re.sub(r"[\u0300-\u036f]", "", normalized).replace("œ", "oe").replace("æ", "ae")
+    return " ".join(re.sub("[’‘']", " ", normalized).split())
 
 
-def _search_match(query_folded, e):
-    """La requête doit apparaître dans au moins un champ : titre,
-    original_title ou résumé (critère 3 du charter)."""
-    return (
-        query_folded in fold(e.get("title", ""))
-        or query_folded in fold(e.get("original_title", ""))
-        or query_folded in fold(e.get("summary", ""))
-    )
+TAG_LABELS = {tag["id"]: tag["label"] for tag in PAYLOAD["tag_taxonomy"]["tags"]}
+
+
+def _search_match(terms, e):
+    """Chaque terme peut apparaître dans les titres, le résumé ou les tags."""
+    fields = [e.get(key) or "" for key in ("title", "original_title", "summary")]
+    fields.extend(TAG_LABELS.get(tag, "") for tag in e.get("tag_ids", []))
+    text = fold(" ".join(fields))
+    return all(term in text for term in terms)
 
 
 def select_catalogue(query=None, tag_ids=(), match="all", include_incomplete=True, usage=None):
@@ -181,7 +184,7 @@ def select_catalogue(query=None, tag_ids=(), match="all", include_incomplete=Tru
     « WARMUP » restreint à session_uses.
     """
     wanted = [t for t in tag_ids if t]
-    qf = fold(query) if query else ""
+    terms = fold(query).split()
     out = []
     for e in EXERCISES:
         if not include_incomplete and not e["quality"]["default_visible"]:
@@ -192,7 +195,7 @@ def select_catalogue(query=None, tag_ids=(), match="all", include_incomplete=Tru
             continue
         if wanted and match == "any" and not (set(wanted) & set(e.get("tag_ids", []))):
             continue
-        if qf and not _search_match(qf, e):
+        if terms and not _search_match(terms, e):
             continue
         out.append(card_for(e))
     return out

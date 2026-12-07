@@ -11,6 +11,8 @@
 // dans .vectors-build/, puis node — le Node WSL de ce dépôt est compilé
 // sans support des types TypeScript).
 
+import { testerTerrain } from "./test-terrain";
+import { testDrafts } from "./test-drafts";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -28,6 +30,8 @@ const vectors = JSON.parse(
 const payload = JSON.parse(
   readFileSync(new URL("exports/APPLICATION.json", root), "utf-8")
 );
+
+testDrafts();
 
 let echecs = 0;
 function comparer(nom: string, attendu: unknown, obtenu: unknown, champ: string) {
@@ -64,6 +68,7 @@ for (const vec of vectors.filters) {
   const o = vec.opts;
   const cartes = selectCards(cards, {
     query: o.query,
+    tags: payload.tag_taxonomy.tags,
     tagIds: o.tag_ids ?? [],
     match: o.match ?? "all",
     includeIncomplete: o.include_incomplete ?? true,
@@ -166,6 +171,7 @@ comparer(
   "groupes",
 );
 
+testerTerrain();
 const total = vectors.sessions.length + vectors.filters.length;
 if (echecs > 0) {
   console.error(`\n${echecs} échec(s) sur ${total} vecteurs.`);

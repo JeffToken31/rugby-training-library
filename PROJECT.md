@@ -1,6 +1,6 @@
 # Rugby Training Library
 
-Le projet vise une application web pensée d’abord pour le téléphone des éducateurs de rugby, avec les U8 comme première cible. Le socle actuel reconstruit le catalogue et expose ses données. Deux usages guident le MVP :
+Le projet vise une application web pensée d’abord pour le téléphone des éducateurs de rugby, avec les U8 comme première cible. Le catalogue, le constructeur, les brouillons par compte et les outils d’équipe sont accessibles dans l’application web. Deux usages guident le MVP :
 
 1. Trouver rapidement un atelier dans le catalogue, puis consulter sa fiche et ses médias.
 2. Préparer une séance par blocs, l’enregistrer en brouillon, la partager et pouvoir en proposer une variante.
@@ -18,7 +18,7 @@ La trame U8 de référence prévoit environ 70 minutes sur un créneau de 90 min
 
 En cas de contradiction avec un document historique, la documentation active référencée ici prévaut. Le périmètre et l’interface décrivent le **produit visé**. Le contrat décrit le **socle actuel** et sa représentation du créneau.
 
-Le MVP s’arrête à la bibliothèque et à la préparation de séances. L’assistance IA est une évolution envisagée. La gestion des enfants, des parents, des clubs et de la saison est hors périmètre.
+Le MVP s’arrête à la bibliothèque et à la préparation de séances. L’assistance IA est une évolution envisagée. L’espace équipe existant gère les effectifs et les groupes. Les rôles différenciés, le portail parents et la gestion de saison relèvent de la V2. Voir les [décisions en vigueur](docs/DECISIONS.md).
 
 ## Catalogue, travail local et historique
 

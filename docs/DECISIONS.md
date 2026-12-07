@@ -1,5 +1,17 @@
 # Décisions produit
 
+## 2026-12-07 — Parcours éducateur et accès provisoires
+
+Les entrées Ateliers, Mes séances et Mon équipe desservent la préparation U8. La fiche a une adresse stable, et le choix d’un atelier depuis la bibliothèque ou depuis une station conserve la séance en cours. Les groupes tournent entre stations. Une modification de station peut porter sur tous les tours ou sur le seul tour choisi.
+
+Chaque nouvelle séance reçoit son propre identifiant. Reprendre conserve cet identifiant. Dupliquer crée un autre brouillon. Une copie de proposition conserve son identifiant d’origine. Les brouillons du compte restent privés. Les copies locales sont séparées par compte et par invité. Le départ explicite du compte retire ses copies de cet appareil. Un ancien brouillon local dépourvu de propriétaire ne peut être repris sous une identité sur la seule foi de sa présence dans le navigateur.
+
+Les fiches peu décrites restent choisissables, comme le prévoit la décision du 22 novembre déjà inscrite dans les tests. La cohérence du minutage et des groupes et les avertissements de préparation sont affichés séparément. La validation structurelle autorise le partage existant. L’éducateur apprécie les conditions de pratique.
+
+La fiche terrain indique l’effectif du jour, les rotations, les stations et les consignes. Sa copie hors connexion se prépare avant le départ au terrain. Les listes nominatives de joueurs restent dans les outils de préparation.
+
+**Arbitrage sur les droits.** Les comptes conservent les mêmes droits d’administration du club jusqu’à la future V2. Le RBAC est reporté. Le répertoire des joueurs et l’identité visuelle sont communs au club. Les équipes enregistrées, brouillons et propositions conservent leur périmètre par compte.
+
 ## 2026-11-17 — Authentification simple des éducateurs en V1
 
 **Décision.** La V1 comprend une authentification simple des éducateurs pour identifier l’auteur, conserver ses brouillons et rattacher ses propositions à son compte. La gestion des clubs, les rôles avancés et les invitations restent hors périmètre.

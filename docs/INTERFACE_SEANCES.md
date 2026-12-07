@@ -1,6 +1,6 @@
 # Interface des séances
 
-Comportement attendu du futur constructeur. Le [contrat de lecture](CONTRAT_APPLICATION.md#exemple-structurel-et-contrôles-existants) décrit les validations disponibles aujourd’hui.
+Parcours de référence du constructeur. Le [contrat de lecture](CONTRAT_APPLICATION.md#exemple-structurel-et-contrôles-existants) décrit les validations disponibles aujourd’hui.
 
 ## Créer et composer
 
@@ -32,7 +32,7 @@ Recalculer après chaque modification et afficher le créneau, le temps planifi�
 
 ## Adapter, sauvegarder et reprendre
 
-Les valeurs de l’atelier et les réglages effectués dans la séance restent identifiables. Par exemple, adapter une fiche à deux groupes de sept enregistre ce réglage dans la séance. Si la fiche ne documente pas une information utile à l’installation, afficher « À confirmer ». Les fiches trop peu décrites restent consultables dans la bibliothèque.
+Les valeurs de l’atelier et les réglages effectués dans la séance restent identifiables. Par exemple, adapter une fiche à deux groupes de sept enregistre ce réglage dans la séance. Si la fiche ne documente pas une information utile à l’installation, afficher « À confirmer ». Les fiches trop peu décrites restent consultables et sélectionnables. La séance affiche les descriptions à compléter indépendamment du contrôle du minutage.
 
 L’éducateur peut sauvegarder un brouillon, le rouvrir, consulter une proposition partagée et ouvrir « Créer une nouvelle proposition à partir de cette séance ». La copie garde la relation à la proposition d’origine et peut évoluer indépendamment. La vue terrain donne la chronologie, les groupes, les consignes et les réglages utiles sur téléphone. Voir le [périmètre de partage](PRODUCT_SCOPE.md#sauvegarder-réutiliser-et-partager).
 

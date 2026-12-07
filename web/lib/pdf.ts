@@ -14,47 +14,11 @@
 // Aucune donnée personnelle d'enfant : une séance parle d'exercices et de
 // durées, pas de noms de joueurs.
 
-import type { ConseilCoach, Fiche, FieldEntry, SessionPlan } from "./types";
+import type { ConseilCoach, Fiche, FieldEntry } from "./types";
 import type { Moi, Proposition } from "./auth";
 import { BADGE_LABELS, CORE_FIELDS, FIELD_LABELS } from "./format";
-import { KIND_LABELS } from "./session";
-
-// ---------------------------------------------------------------------------
-// Aplat d'une valeur de rubrique (miroir de valueText dans FicheDetail) : une
-// valeur est string | number | null ; un tableau/objet devient du texte lisible
-// sans perte. Le PDF ne porte que du texte.
-// ---------------------------------------------------------------------------
-function flat(v: unknown): string {
-  if (v == null) return "";
-  if (typeof v === "string") return v;
-  if (typeof v === "number") return String(v);
-  if (Array.isArray(v)) return v.map((x) => flat(x)).filter(Boolean).join(" ; ");
-  if (typeof v === "object") {
-    return Object.entries(v as Record<string, unknown>)
-      .map(([k, x]) => `${k} : ${flat(x)}`)
-      .filter((s) => s.length > 3)
-      .join(" ; ");
-  }
-  return String(v);
-}
-
-// Les ids d'exercice référencés par un plan (variant_ids des blocs + affectations
-// des rotations), sans doublon, en ordre d'apparition.
-export function atelierIdsDuPlan(plan: SessionPlan): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  const add = (id: string | null | undefined) => {
-    if (id && !seen.has(id)) {
-      seen.add(id);
-      out.push(id);
-    }
-  };
-  for (const b of plan.blocks ?? []) {
-    for (const id of b.variant_ids ?? []) add(id);
-    for (const r of b.rounds ?? []) for (const a of r.assignments ?? []) add(a.variant_id);
-  }
-  return out;
-}
+import { atelierIdsDuBloc, fieldText, terrainDuPlan } from "./terrain";
+export { atelierIdsDuPlan } from "./terrain";
 
 // Rubriques d'une fiche, en texte : les 4 rubriques cœur d'abord (Objectif,
 // Organisation, Déroulement, Consignes), puis le reste des rubriques présentes
@@ -65,12 +29,12 @@ function ficheRows(f: Fiche): { label: string; value: string; core: boolean }[] 
   const rows: { label: string; value: string; core: boolean }[] = [];
   for (const k of CORE_FIELDS) {
     const e = f.fields[k];
-    if (present(e)) rows.push({ label: FIELD_LABELS[k], value: flat(e.value), core: true });
+    if (present(e)) rows.push({ label: FIELD_LABELS[k], value: fieldText(e.value), core: true });
   }
   const core = new Set<string>(CORE_FIELDS as unknown as string[]);
   for (const [k, e] of Object.entries(f.fields)) {
     if (core.has(k)) continue;
-    if (present(e)) rows.push({ label: FIELD_LABELS[k] ?? k, value: flat(e.value), core: false });
+    if (present(e)) rows.push({ label: FIELD_LABELS[k] ?? k, value: fieldText(e.value), core: false });
   }
   return rows;
 }
@@ -98,49 +62,14 @@ function buildSheet(
 ): HTMLElement {
   const sheet = el("div", "pdf-sheet", null);
 
-  // En-tête : titre, coach de la séance, date du snapshot.
-  const titre = p.titre || p.plan.title || "Séance";
-  sheet.appendChild(el("h1", "pdf-title", titre));
+  const terrain = terrainDuPlan(p.plan, fiches, p.titre || p.plan.title, p.minutage);
+  sheet.appendChild(el("h1", "pdf-title", terrain.titre));
   const meta = el("div", "pdf-meta", null);
-  // Coach de la séance (v1.1, 2026-11-24) : le coach principal s'il est nommé
-  // dans le plan, sinon les coachs cochés, sinon l'auteur (ancien
-  // comportement) — et le compte « Éducateurs » des vieux snapshots si les
-  // noms sont absents.
-  const principal = p.plan.coach_principal ?? null;
-  const nommes = (p.plan.coach_logins ?? []).filter(
-    (x) => x && x !== principal && x !== moi.login
-  );
-  if (principal) {
-    meta.appendChild(el("span", null, `Coach : ${principal}`));
-  } else if (nommes.length) {
-    meta.appendChild(el("span", null, `Coach : ${nommes.join(", ")}`));
-  } else {
-    const coach =
-      `Coach : ${moi.login}` +
-      (moi.club ? ` · ${moi.club}` : "") +
-      (moi.categorie ? ` · ${moi.categorie}` : "");
-    meta.appendChild(el("span", null, coach));
-  }
-  if (principal && nommes.length)
-    meta.appendChild(el("span", null, `Coachs : ${nommes.join(", ")}`));
-  // Équipe d'effectif (snapshot de la séance, tranché 2026-11-22) : le nom
-  // et les éléments connus (club, catégorie, effectif) — jamais les noms de
-  // joueurs.
-  const team = p.plan.team;
-  if (team) {
-    meta.appendChild(
-      el(
-        "span",
-        null,
-        `Équipe : ${team.nom}` +
-          (team.club ? ` · ${team.club}` : "") +
-          (team.categorie ? ` · ${team.categorie}` : "") +
-          (team.effectif !== null ? ` · ${team.effectif} joueurs` : "")
-      )
-    );
-  }
-  if (!principal && !nommes.length && p.plan.coaches)
-    meta.appendChild(el("span", null, `Éducateurs : ${p.plan.coaches}`));
+  meta.appendChild(el("span", null, "Éducateurs : " + (terrain.coachs || moi.login)));
+  if (terrain.equipe) meta.appendChild(el("span", null, "Équipe : " + terrain.equipe));
+  meta.appendChild(el("span", null, "Effectif de séance : " + (terrain.effectif ?? "à préciser")));
+  if (terrain.groupes.length) meta.appendChild(el("span", null, terrain.groupes.join(" / ")));
+  if (terrain.objectif) meta.appendChild(el("span", null, "Objectif : " + terrain.objectif));
   if (p.saved_at) meta.appendChild(el("span", null, savedLabel(p.saved_at)));
   sheet.appendChild(meta);
 
@@ -161,37 +90,20 @@ function buildSheet(
 
   // Blocs à la suite.
   const blocksWrap = el("div", "pdf-blocks", null);
-  const plan = p.plan;
-  for (const b of plan.blocks ?? []) {
+  for (const [index, b] of terrain.blocs.entries()) {
     const block = el("section", "pdf-block", null);
-    const kind = (KIND_LABELS as Record<string, string>)[b.kind] ?? b.kind;
-    let head = kind + (b.label && b.label !== kind ? ` — ${b.label}` : "");
-    if (b.duration_min != null) head += ` · ${b.duration_min} min`;
+    const head = b.titre + (b.duree != null ? " · " + b.duree + " min" : " · durée à préciser");
     block.appendChild(el("h3", "pdf-block-head", head));
-
-    // Coach en charge du bloc (v1.1, 2026-11-24) : le nom, rien d'autre.
-    if (b.coach) block.appendChild(el("p", "pdf-charge", `En charge : ${b.coach}`));
-
-    // Rotations (travail / transition) si présentes.
-    if (b.rounds && b.rounds.length > 0) {
-      const rot = el("p", "pdf-rotations", null);
-      const parts = b.rounds.map(
-        (r, i) =>
-          `Rotation ${i + 1} : ${r.work_min ?? "?"} min de travail` +
-          (r.transition_min ? ` + ${r.transition_min} min de transition` : "")
-      );
-      rot.textContent = parts.join("  ·  ");
-      block.appendChild(rot);
+    if (b.coach) block.appendChild(el("p", "pdf-charge", "En charge : " + b.coach));
+    for (const rotation of b.rotations) {
+      block.appendChild(el("h4", "pdf-rotations", rotation.titre));
+      for (const ligne of rotation.affectations)
+        block.appendChild(el("p", null, ligne));
     }
 
-    // Ateliers référencés dans ce bloc (fiches chargées via l'API).
-    const ids = new Set<string>();
-    for (const id of b.variant_ids ?? []) if (id) ids.add(id);
-    for (const r of b.rounds ?? []) for (const a of r.assignments ?? [])
-      if (a.variant_id) ids.add(a.variant_id);
-    for (const id of ids)
+    for (const id of atelierIdsDuBloc(p.plan.blocks[index]))
       block.appendChild(
-        buildAtelier(id, fiches[id], conseils.filter((c) => c.variant_id === id))
+        buildAtelier(fiches[id], conseils.filter((c) => c.variant_id === id))
       );
 
     blocksWrap.appendChild(block);
@@ -201,7 +113,7 @@ function buildSheet(
   // Pied de page : provenance / statut du snapshot.
   const foot = el("div", "pdf-foot", null);
   foot.textContent =
-    `Proposition n°${p.id} — ${p.valide ? "validée" : "non validée"}` +
+    `Proposition n°${p.id} — ${p.valide ? "structure vérifiée" : "structure à corriger"}` +
     ` · fiche générée depuis Rugby Training Library (vue du snapshot immuable).`;
   sheet.appendChild(foot);
 
@@ -209,13 +121,12 @@ function buildSheet(
 }
 
 function buildAtelier(
-  id: string,
   fiche: Fiche | undefined,
   conseils: ConseilCoach[] = []
 ): HTMLElement {
   if (!fiche) {
     const wrap = el("div", "pdf-atelier", null);
-    wrap.appendChild(el("h4", "pdf-atelier-title", id));
+    wrap.appendChild(el("h4", "pdf-atelier-title", "Atelier"));
     wrap.appendChild(el("p", "pdf-atelier-missing", "Fiche non trouvée dans le catalogue."));
     return wrap;
   }
@@ -366,7 +277,7 @@ export async function generateSessionPdf(
     pdf.addImage(pg.data, "JPEG", 0, 0, 210, hMm);
   });
   const blob = pdf.output("blob");
-  return new File([blob], filenameFrom(p.titre || p.plan.title), {
+  return new File([blob], filenameFrom(terrainDuPlan(p.plan, fiches, p.titre || p.plan.title, p.minutage).titre), {
     type: "application/pdf",
   });
 }

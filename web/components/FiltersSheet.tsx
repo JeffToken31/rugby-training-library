@@ -5,6 +5,7 @@
 // tag (fiches incomplètes comprises) — un tag à (1) n'a pas l'allure d'un
 // filtre en panne, c'est la couverture réelle du corpus.
 
+import Sheet from "./Sheet";
 import type { Tag } from "../lib/types";
 
 interface Props {
@@ -53,11 +54,7 @@ export default function FiltersSheet({
   );
 
   return (
-    <>
-      <div className="sheet-backdrop" onClick={onApply} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="Filtres du catalogue">
-        <div className="sheet-handle" aria-hidden="true" />
-        <h2>Filtres</h2>
+    <Sheet title="Filtres du catalogue" onClose={onApply}>
 
         <fieldset>
           <legend>Compétence ({skills.length})</legend>
@@ -80,13 +77,13 @@ export default function FiltersSheet({
         </button>
 
         <div className="match-row">
-          <span>Compétences cochées :</span>
+          <span>Filtres cochés</span>
           <div className="match-group" role="group" aria-label="Combinaison des filtres">
             <button className="match-btn" aria-pressed={match === "all"} onClick={() => onMatch("all")}>
-              toutes doivent être présentes
+              Tous les filtres
             </button>
             <button className="match-btn" aria-pressed={match === "any"} onClick={() => onMatch("any")}>
-              au moins une
+              Au moins un filtre
             </button>
           </div>
         </div>
@@ -97,7 +94,6 @@ export default function FiltersSheet({
             Voir {count} fiche{count > 1 ? "s" : ""}
           </button>
         </div>
-      </div>
-    </>
+    </Sheet>
   );
 }

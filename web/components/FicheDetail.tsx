@@ -5,6 +5,8 @@
 import { useEffect, useState } from "react";
 
 import type { ConseilCoach, Fiche, FieldEntry } from "../lib/types";
+import ExerciseMedia from "./ExerciseMedia";
+import styles from "./Catalogue.module.css";
 import { fetchConseils } from "../lib/api";
 import {
   BADGE_LABELS,
@@ -26,29 +28,6 @@ const BADGE_CLASS: Record<string, string> = {
 function humanizeKey(k: string): string {
   const s = k.replace(/_/g, " ").trim();
   return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-// Aplatissement total et perte-zéro d'une valeur du corpus : string/number → tel
-// quel ; tableau → éléments joints par « ; » ; objet → paires « clé : valeur ».
-// Garantit l'absence de « Objects are not valid as a React child » même si le
-// corpus stocke une valeur structurée là où une chaîne était attendue.
-function valueText(v: unknown): string {
-  if (v == null) return "";
-  if (typeof v === "string") return v;
-  if (typeof v === "number" || typeof v === "boolean") return String(v);
-  if (Array.isArray(v)) {
-    return v.map(valueText).filter(Boolean).join(" ; ");
-  }
-  if (typeof v === "object") {
-    return Object.entries(v as Record<string, unknown>)
-      .map(([k, val]) => {
-        const s = valueText(val);
-        return s ? `${humanizeKey(k)} : ${s}` : "";
-      })
-      .filter(Boolean)
-      .join(" ; ");
-  }
-  return String(v);
 }
 
 // Rendu structuré d'une valeur riche du corpus (objet / tableau) : liste lisible
@@ -140,9 +119,11 @@ interface Props {
   fiche: Fiche | null;
   tagLabels: Record<string, string>;
   error: string | null;
+  onOpenRelated?: (id: string) => void;
+  cardTitles?: Record<string, string>;
 }
 
-export default function FicheDetail({ fiche, tagLabels, error }: Props) {
+export default function FicheDetail({ fiche, tagLabels, error, onOpenRelated, cardTitles = {} }: Props) {
   // Conseils coach : servis par GET /api/conseils (data/coach-cues.json, lu à
   // chaque requête côté serveur) — la section s'alimente en direct ; le
   // catalogue de fiches n'est pas modifié pour ça (provenance).
@@ -180,20 +161,21 @@ export default function FicheDetail({ fiche, tagLabels, error }: Props) {
     .map(([k, entry]) => ({ key: k, entry }))
     .filter((x) => x.entry);
   const presentOthers = others.filter((x) => x.entry.state === "PRESENT" && x.entry.value != null);
-  const unknown = others.filter((x) => !(x.entry.state === "PRESENT" && x.entry.value != null));
+  const unknown = Object.entries(f.fields).filter(([, entry]) => entry.state !== "PRESENT" || entry.value == null);
+  const fittingCues = conseils.filter((c) => c.variant_id === f.id);
 
   const profile = f.planning_duration?.profile ?? null;
 
   return (
     <div className="fiche">
-      <div className="card-badges" style={{ marginBottom: 0 }}>
+      {(f.session_uses.includes("WARMUP") || BADGE_LABELS[f.state]) && <div className="card-badges" style={{ marginBottom: 0 }}>
         {f.session_uses.includes("WARMUP") && (
           <span className="badge badge-green">Échauffement</span>
         )}
         {BADGE_LABELS[f.state] && (
           <span className={`badge ${BADGE_CLASS[f.state]}`}>{BADGE_LABELS[f.state]}</span>
         )}
-      </div>
+      </div>}
 
       <h2 className="fiche-title">{f.title}</h2>
       {f.original_title && f.original_title !== f.title && (
@@ -208,12 +190,46 @@ export default function FicheDetail({ fiche, tagLabels, error }: Props) {
         </div>
       )}
 
+      {f.missing_review?.conclusion && (
+        <section className="block unknown">
+          <h3>À vérifier avant la séance</h3>
+          <p>{f.missing_review.conclusion}</p>
+        </section>
+      )}
+      {f.source_conflicts?.map((conflict) => (
+        <section className="block unknown" key={conflict.field}>
+          <h3>Indications contradictoires dans les sources</h3>
+          <p>{conflict.note}</p>
+        </section>
+      ))}
+      {f.u8_adaptation && (
+        <section className="block">
+          <h3>Adaptation U8 proposée</h3>
+          <ValueText value={f.u8_adaptation} />
+        </section>
+      )}
+      {/* Les 4 rubriques cœur, avec origine. */}
+      {core.map(({ key, entry }) => (
+        <section className="block" key={key} aria-label={FIELD_LABELS[key]}>
+          <h3>
+            {FIELD_LABELS[key]}
+            {entry.origin && <span className="origin-tag">{ORIGIN_LABELS[entry.origin] ?? entry.origin}</span>}
+          </h3>
+          <div className="field-value"><ValueText value={entry.value} /></div>
+        </section>
+      ))}
+
+      <section className="block" aria-label="Médias">
+        <h3>Médias</h3>
+        <ExerciseMedia card={f} />
+      </section>
       {/* Durée pour planifier l'atelier — libellé complet officiel. */}
       <section className="block" aria-label="Durée pour planifier l'atelier">
         <h3>Durée pour planifier l’atelier</h3>
         <p>{ficheDurationText(f)}</p>
         {profile && (
-          <>
+          <details>
+            <summary>Découpage proposé</summary>
             <ul className="profile">
               <li>Explication et démonstration : {profile.intro_seconds} s.</li>
               <li>
@@ -229,54 +245,44 @@ export default function FicheDetail({ fiche, tagLabels, error }: Props) {
               l’effectif, aux réactions des enfants et au dispositif. Ce n’est pas une
               durée d’effort continu imposée.
             </p>
-          </>
+          </details>
         )}
       </section>
 
-      {/* Les 4 rubriques cœur, avec origine. */}
-      {core.map(({ key, entry }) => (
-        <section className="block" key={key} aria-label={FIELD_LABELS[key]}>
-          <h3>
-            {FIELD_LABELS[key]}
-            {entry.origin && <span className="origin-tag">{ORIGIN_LABELS[entry.origin] ?? entry.origin}</span>}
-          </h3>
-          <p className="field-value">{valueText(entry.value)}</p>
-        </section>
-      ))}
-
       {/* Les 8 autres rubriques présentes, en compact. */}
       {presentOthers.length > 0 && (
-        <section className="block" aria-label="Autres rubriques documentées">
-          <h3>Détails documentés</h3>
-          <div className="compact-grid">
+        <section className="block" aria-label="Paramètres et repères">
+          <h3>Paramètres et repères</h3>
+          <dl className="compact-grid">
             {presentOthers.map(({ key, entry }) => (
               <div className="compact-cell" key={key}>
                 <dt>{FIELD_LABELS[key] ?? key}</dt>
-                <dd>{valueText(entry.value)}</dd>
+                <dd>
+                  <ValueText value={entry.value} />{key === "duration_min" && " min"}
+                  {entry.origin && <small className={styles.origin}>{ORIGIN_LABELS[entry.origin] ?? entry.origin}</small>}
+                </dd>
               </div>
             ))}
-          </div>
+          </dl>
         </section>
       )}
 
       {/* Cadrage U8 et périmètre. */}
-      {(f.u8_adaptation || f.u8_proposed_settings || f.participants_scope || f.age_source) && (
+      {(f.u8_proposed_settings || f.participants_scope || f.age_source || f.quality.u8_suitability === "TO_REVIEW") && (
         <section className="block" aria-label="Cadrage U8">
           <h3>Cadrage U8 et périmètre</h3>
-          {f.u8_adaptation && (
-            <div className="field-value">
-              <ValueText value={f.u8_adaptation} />
-            </div>
-          )}
           {f.u8_proposed_settings && (
             <div className="field-value">
+              <strong>Réglages U8 proposés</strong>
               <ValueText value={f.u8_proposed_settings} />
             </div>
           )}
           {f.participants_scope && (
             <p className="note">Périmètre des participants : {f.participants_scope}</p>
           )}
-          {f.age_source && <p className="note">Tranche d’âge : {f.age_source}</p>}
+          {f.age_source && <p className="note">Âge indiqué par la source : {f.age_source}</p>}
+          {f.quality.u8_suitability === "TO_REVIEW" && <p className="note">Adéquation U8 à confirmer.</p>}
+          {f.quality.contact_level === "UNKNOWN" && <p className="note">Niveau de contact à vérifier.</p>}
         </section>
       )}
 
@@ -293,64 +299,31 @@ export default function FicheDetail({ fiche, tagLabels, error }: Props) {
         </section>
       )}
 
-      {/* Médias — rattachement officiel (m8_candidates), jamais les liens bruts. */}
-      <section className="block" aria-label="Médias">
-        <h3>Médias</h3>
-        {f.media.video ? (
-          <div className="media-video">
-            <p>
-              <strong>Lien extrait du PDF fourni :</strong>{" "}
-              <a href={f.media.video.url} target="_blank" rel="noopener noreferrer">
-                vidéo candidate
-              </a>
-              . Association issue des annotations, visionnage non validé.
-            </p>
-            {f.media.video.review_status === "NOT_VIEWED" && (
-              <p className="note">Statut du corpus : non visionnée.</p>
-            )}
-          </div>
-        ) : null}
-        {f.media.local_capture ? (
-          <p className={f.media.local_capture.available ? "capture-ok" : "capture-no"}>
-            {f.media.local_capture.available
-              ? "Capture locale disponible"
-              : "Capture locale non présente sur cette machine"}
-            {f.media.local_capture.archive && (
-              <span className="note"> — {f.media.local_capture.archive}</span>
-            )}
-          </p>
-        ) : null}
-        {!f.media.video && !f.media.local_capture && (
-          <p className="no-media">Aucun média ; la fiche reste utilisable si sa description suffit.</p>
-        )}
-      </section>
-
       {/* Informations non documentées — pointillé distinctif. */}
       {unknown.length > 0 && (
-        <section className="block unknown" aria-label="Informations non documentées">
-          <h3>Informations non documentées</h3>
+        <details className="block unknown">
+          <summary>Informations non documentées ({unknown.length})</summary>
           <ul>
-            {unknown.map(({ key, entry }) => (
+            {unknown.map(([key, entry]) => (
               <li key={key}>
                 <strong>{FIELD_LABELS[key] ?? key}</strong> —{" "}
                 <em>{STATE_LABELS[entry.state] ?? entry.state}</em>
               </li>
             ))}
           </ul>
-          <p className="note">L’éducateur tranche pour sa séance.</p>
-        </section>
+        </details>
       )}
 
       {/* À décider pour la séance. */}
       {f.preparation_questions.length > 0 && (
-        <section className="block" aria-label="À décider pour la séance">
-          <h3>À décider pour la séance</h3>
+        <details className="block">
+          <summary>Réglages à décider pour la séance ({f.preparation_questions.length})</summary>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {f.preparation_questions.map((q, i) => (
               <li key={i}>{q.question}</li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       {/* Observation utilisateur. */}
@@ -365,29 +338,32 @@ export default function FicheDetail({ fiche, tagLabels, error }: Props) {
         </section>
       )}
 
-      {/* Conseils coach (tranché 2026-11-22) : servis en direct par
-          GET /api/conseils (data/coach-cues.json, lu à chaque requête) —
-          ajouter un conseil ne demande ni code ni redémarrage. La rubrique
-          f.coach_cues du corpus n'est plus lue ici : le catalogue n'est pas
-          modifié pour l'affichage (provenance). */}
-      <section className="block" aria-label="Conseils coach">
-        <h3>Conseils coach</h3>
-        {conseils.filter((c) => c.variant_id === f.id).map((c) => (
-          <ConseilCoachCard key={c.variant_id} c={c} />
-        ))}
-        {conseils.every((c) => c.variant_id !== f.id) && (
-          <p className="conseil-vide">
-            Aucun conseil pour l’instant — l’éducateur peut ajouter les siens.
-          </p>
-        )}
-      </section>
-
-      {/* Relecture des lacunes (fiches incomplètes). */}
-      {f.missing_review?.conclusion && (
-        <section className="block unknown" aria-label="Relecture des lacunes">
-          <h3>Relecture des lacunes</h3>
-          <p className="field-value">{f.missing_review.conclusion}</p>
+      {fittingCues.length > 0 && (
+        <section className="block" aria-label="Conseils coach">
+          <h3>Conseils coach</h3>
+          {fittingCues.map((c) => <ConseilCoachCard key={c.variant_id} c={c} />)}
         </section>
+      )}
+      {!!f.duplicate_review?.length && (
+        <details className="block">
+          <summary>Ateliers proches ({f.duplicate_review.length})</summary>
+          <ul className={styles.related}>
+            {f.duplicate_review.map((review) => {
+              const id = review.left_id === f.id ? review.right_id : review.left_id;
+              return (
+                <li key={id}>
+                  {onOpenRelated ? (
+                    <button className="reset-btn" onClick={() => onOpenRelated(id)}>
+                      {cardTitles[id] ?? id}
+                    </button>
+                  ) : <strong>{cardTitles[id] ?? id}</strong>}
+                  <p>{review.reason}</p>
+                  <small>{ORIGIN_LABELS[review.origin] ?? review.origin}</small>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
 
       {/* Source et provenance — replié par défaut. */}
@@ -407,12 +383,11 @@ export default function FicheDetail({ fiche, tagLabels, error }: Props) {
           )}
           {f.references && f.references.length > 0 && (
             <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
-              {f.references.map((r, i) => (
-                <li key={i}>
-                  {String((r.title as string) ?? "Référence")}
-                  {Boolean(r.url) && (
-                    <> — <a href={String(r.url)} target="_blank" rel="noopener noreferrer">lien</a></>
-                  )}
+              {f.references.map((ref) => (
+                <li key={ref.source_id}>
+                  <a href={ref.source.url} target="_blank" rel="noopener noreferrer">{ref.source.title}</a>
+                  {ref.locator && <> · {ref.locator}</>}
+                  {ref.summary && <p>{ref.summary}</p>}
                 </li>
               ))}
             </ul>
@@ -426,7 +401,7 @@ export default function FicheDetail({ fiche, tagLabels, error }: Props) {
                   const p = (entry as FieldEntry).provenance as Record<string, unknown>;
                   return (
                     <li key={key}>
-                      {FIELD_LABELS[key] ?? key} — {String(p.source_id ?? "")}
+                      {FIELD_LABELS[key] ?? key} — {String(p.source_id ?? p.observation_id ?? "")}
                       {Boolean(p.locator) && <> ; {String(p.locator)}</>}
                       {Boolean(p.checked_on) && <> ; vérifiée le {String(p.checked_on)}</>}
                     </li>

@@ -6,9 +6,9 @@ La première cible est l’éducateur U8 qui prépare sa séance ou consulte une
 
 ## Trouver et consulter un atelier
 
-La bibliothèque actuelle compte 158 fiches, dont certaines sont des variantes ou des situations proches. Les rapprochements restent visibles et les sources sont conservées. Les [statistiques du catalogue](../exports/CATALOGUE.md#controle) décrivent le corpus livré.
+La bibliothèque actuelle compte 173 fiches, dont certaines sont des variantes ou des situations proches. Les rapprochements restent visibles et les sources sont conservées. Les [statistiques du catalogue](../exports/CATALOGUE.md#controle) décrivent le corpus livré.
 
-Le catalogue propose la recherche textuelle et des filtres combinables par compétence et forme de jeu. Les filtres de durée, d’effectif, d’espace ou de matériel s’appuient sur les paramètres disponibles. Si une contrainte ne peut pas être vérifiée, distinguer les résultats compatibles des fiches à vérifier. Une fiche trop peu décrite reste consultable à part, hors sélection pour une séance.
+Le catalogue propose la recherche textuelle et des filtres combinables par compétence et forme de jeu. Les filtres de durée, d’effectif, d’espace ou de matériel s’appuient sur les paramètres disponibles. Si une contrainte ne peut pas être vérifiée, distinguer les résultats compatibles des fiches à vérifier. Une fiche peu décrite reste consultable et sélectionnable. Un avertissement de préparation identifie la lacune dans la séance.
 
 La carte facilite l’accès à la fiche, au média disponible et à l’ajout à la séance. La fiche explique l’objectif, l’installation, le déroulement, les consignes, les variantes et ce que l’éducateur peut observer. Elle donne accès aux sources et aux médias disponibles. Une fiche reste utilisable sans média si sa description suffit.
 
@@ -24,7 +24,9 @@ Une équipe enregistrée peut lister ses joueurs (prénom + nom, un par ligne ; 
 
 ## Page « club » et préremplissage
 
-La page « club » (réservée aux comptes connectés) présente, pour le club du compte : les coachs du club — comptes (nom = login, non supprimables par cette page) et coachs ajoutés sans compte (nom seul, ajoutables et retirables) — et les équipes groupées par catégorie, chaque équipe affichant ses joueurs (prénom + nom, ajoutables et retirables) ou son effectif déclaré. Le bouton « Préparer une séance » sur une équipe ouvre directement le constructeur, déjà prérempli sur une copie de la trame U8 : l’équipe est attachée, les joueurs nommés (ou l’effectif déclaré) sont répartis sur les groupes existants, et le coach par défaut est le premier coach rattaché à l’équipe, sinon le compte. Le préremplissage est une copie : la trame vierge reste le point de retour par « Réinitialiser ».
+Depuis « Mon équipe », le coach retrouve d’abord les équipes de son compte et leurs groupes. « Voir toutes mes catégories » étend la vue aux autres catégories de ses équipes. Le répertoire des joueurs et les réglages visuels sont partagés au niveau du club. Les comptes ont les mêmes droits d’administration du club jusqu’à la V2.
+
+« Préparer une séance » ouvre une nouvelle copie de la trame U8 pour cette équipe. Lorsque des groupes nommés existent, leurs effectifs et affectations sont repris. Sinon, les joueurs ou l’effectif déclaré sont répartis dans les groupes de la trame. Le coach proposé est le premier rattaché à l’équipe ou, à défaut, le compte connecté. Les changements effectués pendant la préparation restent dans cette séance.
 
 ## Sauvegarder, réutiliser et partager
 
@@ -32,7 +34,7 @@ La page « club » (réservée aux comptes connectés) présente, pour le club d
 - Un coach peut être ajouté au club **sans compte** (nom seul, club facultatif) ; l’attribution « quel coach gère quoi » se fait par séance (coach principal) et par atelier (coach en charge du bloc). Les noms de coachs figurent dans la fiche PDF de la séance ; seuls les noms de joueurs en sont exclus.
 - Une séance incomplète peut être sauvegardée en brouillon.
 - Reprendre une proposition partagée crée une nouvelle séance qui conserve un lien vers l’original. Une adaptation de durée, d’effectif ou d’organisation appartient à la séance et laisse la fiche source intacte.
-- La consultation mobile est prioritaire. Les modes de partage envisagés sont le lien, le partage natif du téléphone et une fiche PDF synthétique pour le terrain. L’ordre de livraison et les accès restent à décision.
+- La consultation mobile est prioritaire. Mes séances donne accès à l’aperçu PDF, au partage natif selon l’appareil et au téléchargement. Un modèle JSON exporté depuis une proposition structurée peut être repris par un autre coach depuis « Importer une séance ». Le modèle transmet les groupes anonymisés et les identifiants des ateliers. Le lien public de consultation reste une décision future.
 - La fiche PDF de terrain et le récapitulatif partagé ne mentionnent **pas les noms de joueurs** (minimisation : la pièce partagée porte les exercices, les durées et l’effectif, pas les personnes) ; la prévisualisation du PDF avant partage est une vue du même contenu, sans donnée supplémentaire.
 
 ## Assistance IA à terme

@@ -1,0 +1,150 @@
+import { ORIGIN_LABELS } from "./format";
+import { KIND_LABELS, minutageDerivee } from "./session";
+import type { Fiche, MinutageDerivee, SessionBlock, SessionPlan } from "./types";
+
+export function atelierIdsDuBloc(block: SessionBlock): string[] {
+  return [...new Set([
+    ...(block.variant_ids ?? []),
+    ...(block.rounds ?? []).flatMap((round) => round.assignments.map((slot) => slot.variant_id)),
+  ].filter((id): id is string => !!id))];
+}
+
+export function atelierIdsDuPlan(plan: SessionPlan): string[] {
+  return [...new Set(plan.blocks.flatMap(atelierIdsDuBloc))];
+}
+
+export function fieldText(value: unknown): string {
+  if (value == null) return "";
+  if (Array.isArray(value)) return value.map(fieldText).filter(Boolean).join(" · ");
+  if (typeof value === "object")
+    return Object.entries(value).map(([key, item]) => key + " : " + fieldText(item)).join(" · ");
+  return String(value);
+}
+
+function groupLetter(i: number): string {
+  return i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+}
+
+// Les noms et les identifiants libres des groupes/stations ne quittent pas
+// l'éditeur. Masquer aussi un nom de la liste de joueurs recopié dans un titre.
+function anonymiser(plan: SessionPlan) {
+  const names = [...new Set(plan.groups.flatMap((group) => group.joueurs ?? []))]
+    .filter((name) => name.trim()).sort((a, b) => b.length - a.length);
+  const patterns = names.map((name) => new RegExp(
+    name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), "giu"
+  ));
+  return (value: string) => patterns.reduce((s, pattern) => s.replace(pattern, "joueur"), value);
+}
+
+function stationsDuBloc(block: SessionBlock) {
+  const ids = [...new Set((block.rounds ?? []).flatMap((r) => r.assignments.map((a) => a.station_id)))];
+  const numbers = new Map<string, number>();
+  const used = new Set<number>();
+  for (const id of ids) {
+    const n = /^(?:station-)?([1-9]\d{0,3})$/i.exec(id);
+    if (n && !used.has(Number(n[1]))) {
+      used.add(Number(n[1]));
+      numbers.set(id, Number(n[1]));
+    }
+  }
+  let next = 1;
+  for (const id of ids) {
+    if (numbers.has(id) || !id) continue;
+    while (used.has(next)) next++;
+    numbers.set(id, next);
+    used.add(next++);
+  }
+  return numbers;
+}
+
+// Une proposition diffusable emporte la structure et les références du catalogue.
+// Les identités privées de l'équipe ne font pas partie du fichier de reprise.
+export function modelePartage(plan: SessionPlan, propositionId: number): SessionPlan {
+  const clean = anonymiser(plan);
+  const groups = new Map(plan.groups.map((group, i) => [group.id, groupLetter(i)]));
+  return {
+    id: "proposition-" + propositionId,
+    source_proposition_id: propositionId,
+    title: clean(plan.title),
+    objective: clean(plan.objective ?? ""),
+    status: "DRAFT",
+    creneau_min: plan.creneau_min,
+    duration_min: plan.duration_min,
+    players: plan.players,
+    coaches: plan.coaches,
+    groups: plan.groups.map(group => ({id: groups.get(group.id)!, players: group.players})),
+    blocks: plan.blocks.map(block => {
+      const stations = stationsDuBloc(block);
+      return {
+        kind: block.kind,
+        label: clean(block.label),
+        duration_min: block.duration_min,
+        variant_ids: [...(block.variant_ids ?? [])],
+        rounds: block.rounds?.map(round => ({
+          work_min: round.work_min,
+          transition_min: round.transition_min,
+          assignments: round.assignments.map(slot => ({
+            group_id: groups.get(slot.group_id) ?? "",
+            station_id: String(stations.get(slot.station_id) ?? ""),
+            variant_id: slot.variant_id,
+          })),
+        })),
+      };
+    }),
+  };
+}
+
+// Projection commune aux trois sorties. Aucun objet du plan d'origine ni
+// aucune liste nominative ne sont conservés dans le document de terrain.
+export function terrainDuPlan(
+  plan: SessionPlan, fiches: Record<string, Fiche>, titre = plan.title,
+  minutage: MinutageDerivee = minutageDerivee(plan),
+) {
+  const clean = anonymiser(plan);
+  const groups = new Map(plan.groups.map((g, index) => [g.id, "Groupe " + groupLetter(index)]));
+  const equipe = plan.team;
+  const contexte = equipe ? [equipe.nom, equipe.club, equipe.categorie].filter(Boolean).join(" · ") : "";
+  const coaches = [plan.coach_principal, ...(plan.coach_logins ?? [])].filter((s): s is string => !!s);
+  const effectif = Number.isInteger(plan.players) ? plan.players : null;
+  return {
+    titre: clean(titre || "Séance de rugby"),
+    objectif: clean(plan.objective ?? ""),
+    equipe: clean(contexte),
+    effectif,
+    groupes: plan.groups.map((g) => groups.get(g.id) + " · " + g.players + " joueurs"),
+    coachs: clean([...new Set(coaches)].join(", ") || (plan.coaches ? String(plan.coaches) : "")),
+    minutage,
+    blocs: plan.blocks.map((block) => {
+      const stations = stationsDuBloc(block);
+      const kind = KIND_LABELS[block.kind] ?? "Bloc";
+      return {
+        titre: clean(block.label && block.label !== kind ? kind + " — " + block.label : kind),
+        duree: block.duration_min,
+        coach: clean(block.coach ?? ""),
+        rotations: (block.rounds ?? []).map((r, i) => ({
+          titre: "Rotation " + (i + 1) + " · " + (r.work_min ?? "?") + " min" +
+            (r.transition_min ? " + " + r.transition_min + " min de transition" : ""),
+          affectations: r.assignments.map((s) => {
+            const station = stations.get(s.station_id);
+            const groupe = groups.get(s.group_id) ?? "Groupe à préciser";
+            const titre = s.variant_id ? fiches[s.variant_id]?.title ?? "Fiche indisponible" : "Atelier à choisir";
+            return groupe + " → " + (station ? "station " + station : "station à préciser") + " · " + titre;
+          }),
+        })),
+        ateliers: atelierIdsDuBloc(block).map((id) => {
+          const fiche = fiches[id];
+          const entry = fiche?.fields.instructions;
+          const origine = entry?.origin ? ORIGIN_LABELS[entry.origin] ?? entry.origin : "";
+          return {
+            titre: fiche?.title ?? "Fiche indisponible",
+            consigne: entry?.state === "PRESENT" && entry.value != null
+              ? "Consignes" + (origine ? " (" + origine + ")" : "") + " : " + fieldText(entry.value)
+              : "Consignes à confirmer",
+          };
+        }),
+      };
+    }),
+  };
+}
+
+export type FicheTerrain = ReturnType<typeof terrainDuPlan>;

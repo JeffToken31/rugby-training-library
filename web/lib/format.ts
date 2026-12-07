@@ -68,13 +68,13 @@ export function cardDurationLabel(
 ): string {
   switch (status) {
     case "PLANNING_PROPOSAL":
-      return min != null && max != null ? `≈ ${minutes(min)}–${minutes(max)} min` : "";
+      return min != null && max != null ? `Durée proposée · ${minutes(min)}–${minutes(max)} min` : "";
     case "EXISTING_DURATION":
-      return "durée documentaire";
+      return "Durée indiquée sur la fiche";
     case "KNOWN_ROUND_DURATION":
-      return "manche documentée";
+      return "Durée d’une manche disponible";
     default:
-      return "durée à définir";
+      return "Durée à définir";
   }
 }
 

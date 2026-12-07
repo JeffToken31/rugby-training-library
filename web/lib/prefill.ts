@@ -1,5 +1,5 @@
 // Lot L4 (2026-11-25) — préremplissage du constructeur de séance depuis la
-// page « club ». Persistance 100 % client (localStorage) : la page écrit un
+// page « club ». Persistance 100 % client (sessionStorage) : la page écrit un
 // snapshot, le constructeur le consomme UNE SEULE FOIS à l'ouverture — aucun
 // écran intermédiaire, aucun appel réseau. Le snapshot est le même contrat
 // que l'attachement d'équipe dans le constructeur (D1 : la séance conserve
@@ -7,7 +7,7 @@
 
 import type { SessionPlan } from "./types";
 
-const KEY = "rtrl-prefill-v1";
+const KEY = "rtrl-prefill-v2";
 
 // Snapshot de l'équipe : même forme que `SessionPlan.team`.
 export type PrefillTeam = NonNullable<SessionPlan["team"]>;
@@ -63,26 +63,25 @@ function isPrefill(p: unknown): p is PrefillPayload {
   );
 }
 
-// Écrit le snapshot avant de basculer vers le constructeur. Échec silencieux
-// si le stockage est indisponible : on ouvre simplement une séance vierge.
-export function ecrirePrefill(p: PrefillPayload): void {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    // stockage indisponible : rien à préremplir
-  }
+// Le transfert Club → séance appartient au compte et à cet onglet seulement.
+export function ecrirePrefill(p: PrefillPayload, login: string): void {
+  window.sessionStorage.setItem(KEY, JSON.stringify({ login, plan: p }));
 }
 
-// Lit puis SUPPRIME le snapshot (consommation unique). `null` = absent,
-// illisible ou de forme invalide — on ne plante jamais l'UI sur un
-// localStorage corrompu.
-export function consommerPrefill(): PrefillPayload | null {
+export function clearPrefill(): void {
   try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return null;
-    window.localStorage.removeItem(KEY);
-    const parsed: unknown = JSON.parse(raw);
-    return isPrefill(parsed) ? parsed : null;
+    window.sessionStorage.removeItem(KEY);
+    window.localStorage.removeItem("rtrl-prefill-v1");
+  } catch { /* Stockage désactivé sur cet appareil. */ }
+}
+
+export function consommerPrefill(login: string | null): PrefillPayload | null {
+  try {
+    const raw = window.sessionStorage.getItem(KEY);
+    clearPrefill();
+    if (!raw || !login) return null;
+    const value = JSON.parse(raw);
+    return value?.login === login && isPrefill(value.plan) ? value.plan : null;
   } catch {
     return null;
   }
