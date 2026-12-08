@@ -15,6 +15,7 @@ La trame U8 de référence prévoit environ 70 minutes sur un créneau de 90 min
 | Parcours et calcul du temps dans le constructeur | [Interface des séances](docs/INTERFACE_SEANCES.md) |
 | Arbitrages et questions ouvertes | [Journal des décisions](docs/DECISIONS.md) |
 | Données exposées et contrôles existants | [Contrat de lecture application](docs/CONTRAT_APPLICATION.md) |
+| Organisation technique du code et réorganisation V1 | [Organisation du code](docs/ORGANISATION_CODE.md) |
 
 En cas de contradiction avec un document historique, la documentation active référencée ici prévaut. Le périmètre et l’interface décrivent le **produit visé**. Le contrat décrit le **socle actuel** et sa représentation du créneau.
 
