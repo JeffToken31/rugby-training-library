@@ -34,7 +34,7 @@ Les 12 rubriques suivies sont objectif, organisation, déroulement, consignes, c
 - DOCUMENTED_CORE : quatre rubriques essentielles présentes avec objectifs documentés.
 - PROPOSED_OBJECTIVE : objectif formulé par IA, à distinguer visuellement et confirmer pour la séance.
 - REPORTED_OBSERVATION : déroulement issu d’une description utilisateur ; incertitudes visibles.
-- INCOMPLETE : une rubrique essentielle manque ; à part, pas de sélection dans une séance.
+- INCOMPLETE : une rubrique essentielle manque ; badge dans le catalogue et avertissement de préparation si la fiche est utilisée.
 
 `default_visible` sélectionne les trois premiers états. Il ne signifie pas « prêt terrain ». Les durées, effectifs, dimensions et matériel peuvent encore nécessiter des réglages. `coach_validated=false` et `u8_suitability=TO_REVIEW` restent explicites. Le niveau de contact n’a pas été normalisé : UNKNOWN, aucun filtre « sans contact » ne doit le déduire silencieusement.
 
@@ -46,7 +46,7 @@ Le [brouillon JSON](../data/session-draft.example.json) sert de cas de test stru
 
 Les rotations se succèdent et les groupes travaillent en parallèle dans une rotation. Dans la trame de référence, deux rotations de 10 minutes de travail s’additionnent pour les 20 minutes du bloc ateliers ; un temps de transition explicitement planifié compte une seule fois dans le bloc.
 
-[`session_plan.validate`](../session_plan.py) vérifie le créneau, les effectifs, les durées, les affectations et les références. `duration_min` est le temps planifié, égal à la somme des blocs ; `creneau_min` est le créneau de la séance ; la marge (créneau − planifié) est dérivée, jamais stockée. Un dépassement du créneau ou une durée de bloc manquante déclenchent un avertissement non bloquant ; un créneau absent ou non strictement positif est une erreur. Il refuse les identifiants inconnus et les fiches INCOMPLETE. Ses contrôles sont structurels. La préparation pédagogique et les conditions de terrain restent à vérifier par l’éducateur.
+[`session_plan.validate`](../session_plan.py) vérifie le créneau, les effectifs, les durées, les affectations et les références. `duration_min` est le temps planifié, égal à la somme des blocs ; `creneau_min` est le créneau de la séance ; la marge (créneau − planifié) est dérivée, jamais stockée. Un dépassement du créneau ou une durée de bloc manquante déclenchent un avertissement non bloquant ; un créneau absent ou non strictement positif est une erreur. Il refuse les identifiants inconnus. Les fiches INCOMPLETE sont autorisées avec une alerte de préparation dans l’interface. Ses contrôles sont structurels. La préparation pédagogique et les conditions de terrain restent à vérifier par l’éducateur.
 
 **Représentation 70/90.** Le créneau est porté par `creneau_min` : le validateur accepte un brouillon qui planifie 70 minutes sur un créneau de 90 minutes et signale un dépassement au lieu de le refuser. La [trame produit](INTERFACE_SEANCES.md#trame-et-calcul-du-temps) est couverte par la [batterie de minutage](../tests/test_session_plan.py).
 

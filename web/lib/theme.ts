@@ -49,7 +49,10 @@ function luminance(hex: string): number {
 
 /** Encre lisible sur le primaire : encre sombre si la couleur est claire. */
 export function enrePour(fond: string): string {
-  return luminance(fond) >= 0.5 ? INK_SOMBRE : "#ffffff";
+  const level = luminance(fond) + 0.05;
+  const darkContrast = level / (luminance(INK_SOMBRE) + 0.05);
+  const lightContrast = 1.05 / level;
+  return darkContrast >= lightContrast ? INK_SOMBRE : "#ffffff";
 }
 
 /** Fond doux dérivé du primaire, teinté du fond de l'app (clair ou sombre). */

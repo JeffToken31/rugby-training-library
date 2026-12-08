@@ -37,6 +37,7 @@ import {
 import type { Equipe, GroupeEquipe } from "../lib/types";
 import { equipesVisibles } from "../lib/club-view";
 import { ecrirePrefill } from "../lib/prefill";
+import WorkspaceNav from "../components/WorkspaceNav";
 import { appliquerThemeClub } from "../lib/theme";
 
 // Miroir de la liste contrôlée du lot club (app_store.py CATEGORIES).
@@ -273,6 +274,10 @@ function EquipeCard({
         </button>
       </div>
 
+      <button type="button" className="club-prep" onClick={preparer}>
+        Préparer une séance
+      </button>
+
       <div className="club-team-zones">
         <section className="club-zone" aria-labelledby={`joueurs-${eq.id}`}>
           <h3 className="club-zone-title" id={`joueurs-${eq.id}`}>
@@ -407,14 +412,21 @@ function EquipeCard({
         </p>
       )}
 
-      <button type="button" className="club-prep" onClick={preparer}>
-        Préparer une séance
-      </button>
+
     </div>
   );
 }
 
 export default function Club() {
+  const [parametres, setParametres] = useState(false);
+  useEffect(() => {
+    const lireRubrique = () => setParametres(window.location.hash === "#parametres");
+    lireRubrique();
+    window.addEventListener("hashchange", lireRubrique);
+    return () => window.removeEventListener("hashchange", lireRubrique);
+  }, []);
+
+  const [preparationError, setPreparationError] = useState("");
   const [moi, setMoi] = useState<Moi | null>(null);
   const [verifie, setVerifie] = useState(false);
   const [coachs, setCoachs] = useState<CoachRef[]>([]);
@@ -677,21 +689,27 @@ export default function Club() {
       ).then((maj) => setEquipes((liste) => liste.map((x) => (x.id === maj.id ? maj : x))));
 
   const preparer = (eq: Equipe) => {
-    ecrirePrefill({
-      team: {
-        id: eq.id,
-        nom: eq.nom,
-        club: eq.club,
-        categorie: eq.categorie,
-        effectif: eq.effectif,
-      },
-      joueurs: eq.joueurs,
-      groupes: eq.groupes,
-      coach_par_defaut: eq.coachs[0] ?? moi?.login ?? null,
-    });
+    if (!moi) return;
+    try {
+      ecrirePrefill({
+        team: {
+          id: eq.id,
+          nom: eq.nom,
+          club: eq.club,
+          categorie: eq.categorie,
+          effectif: eq.effectif,
+        },
+        joueurs: eq.joueurs,
+        groupes: eq.groupes,
+        coach_par_defaut: eq.coachs[0] ?? moi.login,
+      }, moi.login);
+    } catch {
+      setPreparationError("Le transfert de cette équipe nécessite le stockage de cet onglet. Réactivez-le ou préparez une séance depuis Mes séances.");
+      return;
+    }
     // Navigation complète : la page principale consomme le snapshot à
     // l'ouverture (lib/prefill.ts, consommation unique).
-    window.location.href = "/";
+    window.location.href = "/#preparer";
   };
 
   // Équipes groupées par catégorie (ordre CATEGORIES, « Sans catégorie » à la
@@ -726,51 +744,223 @@ export default function Club() {
           <a className="back-btn" href="/" aria-label="Retour au catalogue">
             ←
           </a>
-          <h1 className="app-title">Club</h1>
+          <h1 className="app-title">Mon équipe</h1>
         </div>
+        <WorkspaceNav active="equipe"/>
       </header>
 
       <main className="app-main">
+        {preparationError && <p role="alert">{preparationError}</p>}
         {verifie && !moi ? (
           <div className="connexion-card">
             <p>
               Connectez-vous pour voir les coachs et les équipes de votre club.
             </p>
-            <a className="connexion-submit" href="/connexion">
+            <a className="connexion-submit" href={parametres ? "/connexion?retour=parametres" : "/connexion?retour=equipe"}>
               Se connecter
             </a>
           </div>
         ) : verifie && moi ? (
           <>
-            <section className="club-header-card">
-              {moi.theme?.logo && (
-                <img className="club-logo" src={moi.theme.logo} alt="Logo du club" />
-              )}
-              <span className="club-header-name">
-                {moi.club || "Votre club"}
-              </span>
-              <span className="club-view">
-                {moi.categorie ? "Votre catégorie" : "Votre club"}
-              </span>
-              {moi.categorie && (
-                <>
-                  <span className="club-badge">{moi.categorie}</span>
-                  <button
-                    type="button"
-                    className="club-tout"
-                    aria-pressed={vueTout}
-                    onClick={() => setVueTout((v) => !v)}
-                  >
-                    {vueTout ? "Voir ma catégorie" : "Voir tout le club"}
-                  </button>
-                </>
-              )}
-            </section>
+            <nav className="workspace-nav" aria-label="Rubriques du club">
+              <a href="#effectifs" aria-current={parametres ? undefined : "page"}>Effectifs</a>
+              <a href="#parametres" aria-current={parametres ? "page" : undefined}>Paramètres</a>
+            </nav>
+            <div hidden={parametres}>
+              <section className="club-header-card">
+                {moi.theme?.logo && (
+                  <img className="club-logo" src={moi.theme.logo} alt="Logo du club" />
+                )}
+                <span className="club-header-name">
+                  {moi.club || "Votre club"}
+                </span>
+                <span className="club-view">
+                  {moi.categorie ? "Votre catégorie" : "Votre club"}
+                </span>
+                {moi.categorie && (
+                  <>
+                    <span className="club-badge">{moi.categorie}</span>
+                    <button
+                      type="button"
+                      className="club-tout"
+                      aria-pressed={vueTout}
+                      onClick={() => setVueTout((v) => !v)}
+                    >
+                      {vueTout ? "Voir ma catégorie" : "Voir toutes mes catégories"}
+                    </button>
+                  </>
+                )}
+              </section>
 
-            <section className="club-section" aria-labelledby="titre-identite">
-              <h2 id="titre-identite" className="club-section-title">
-                Identité du club
-              </h2>
+              <p className="club-note">Vos équipes sont enregistrées sur votre compte. Le répertoire des joueurs est commun au club.</p>
+              {equipesErr ? (
+                <p className="club-err" role="alert">
+                  {equipesErr}
+                </p>
+              ) : (
+                // Lot L3 (cadrage 06) : toutes les sections en vue club entière
+                // (même vides) ; seule la section de la catégorie en vue
+                // « ma catégorie ».
+                sections
+                  .filter((s) => !vueRestreinte || s.cat === (moi?.categorie ?? null))
+                  .map((s) => (
+                    <section
+                      key={s.cat}
+                      className="club-section"
+                      aria-labelledby={`titre-${s.cat}`}
+                    >
+                      <h2 id={`titre-${s.cat}`} className="club-section-title">
+                        {s.cat}
+                      </h2>
+                      {s.equipes.map((eq) => (
+                        <EquipeCard
+                          key={eq.id}
+                          eq={eq}
+                          majEquipe={majEquipe(eq.id)}
+                          preparer={() => preparer(eq)}
+                          supprimerEffectif={() => supprimerEffectif(eq)}
+                        />
+                      ))}
+                      <button
+                        type="button"
+                        className="club-file-btn"
+                        disabled={effectifEnCours}
+                        onClick={() => {
+                          setEffectifOuvert((o) => (o === s.cat ? null : s.cat));
+                          setEffectifMsg(null);
+                        }}
+                      >
+                        {effectifOuvert === s.cat ? "Fermer" : "Ajouter un effectif"}
+                      </button>
+                      {effectifOuvert === s.cat && (
+                        <div className="coach-add-row">
+                          <input
+                            type="text"
+                            placeholder="Nom de l'effectif (ex. « U8A »)"
+                            value={nomEffectif}
+                            maxLength={80}
+                            onChange={(e) => setNomEffectif(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void ajouterEffectif(
+                                  s.cat === "Sans catégorie" ? null : s.cat
+                                );
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            disabled={effectifEnCours}
+                            onClick={() =>
+                              void ajouterEffectif(
+                                s.cat === "Sans catégorie" ? null : s.cat
+                              )
+                            }
+                          >
+                            Créer
+                          </button>
+                        </div>
+                      )}
+                      {effectifMsg && (
+                        <p className="club-err" role="alert">
+                          {effectifMsg}
+                        </p>
+                      )}
+                    </section>
+                  ))
+              )}
+              <section className="club-section" aria-labelledby="titre-coachs">
+                <h2 id="titre-coachs" className="club-section-title">
+                  Coachs
+                </h2>
+                {coachsErr ? (
+                  <p className="club-err" role="alert">
+                    {coachsErr}
+                  </p>
+                ) : coachs.length > 0 ? (
+                  <ul className="coach-list">
+                    {coachs.map((c) => (
+                      <li key={c.nom} className="coach-row">
+                        <span className="coach-name">{c.nom}</span>
+                        {c.club && <span className="coach-club">{c.club}</span>}
+                        {c.login ? (
+                          <span className="club-badge">compte</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="chip-x"
+                            aria-label={`Retirer ${c.nom}`}
+                            onClick={() => void retirerCoach(c)}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="club-note">
+                    Aucun coach pour l'instant : ajoutez les coachs sans compte en
+                    bas de section.
+                  </p>
+                )}
+                <div className="coach-add-row">
+                  <input
+                    type="text"
+                    placeholder="Ajouter un coach par son nom"
+                    value={nomCoach}
+                    maxLength={80}
+                    onChange={(e) => setNomCoach(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void ajouterCoachNom();
+                      }
+                    }}
+                  />
+                  <button type="button" disabled={coachEnCours} onClick={() => void ajouterCoachNom()}>
+                    Ajouter
+                  </button>
+                </div>
+                {coachMsg && (
+                  <p className="club-err" role="alert">
+                    {coachMsg}
+                  </p>
+                )}
+              </section>
+
+              <section className="club-section" aria-labelledby="titre-joueurs">
+                <h2 id="titre-joueurs" className="club-section-title">
+                  Joueurs du club
+                </h2>
+                {joueursErr ? (
+                  <p className="club-err" role="alert">
+                    {joueursErr}
+                  </p>
+                ) : joueurs.length > 0 ? (
+                  <>
+                    <p className="club-note">
+                      Répertoire partagé du club. Cette vue affiche les prénoms et noms des joueurs.
+                    </p>
+                    <div className="club-players">
+                      {joueurs.map((nom) => (
+                        <span key={nom} className="player-chip">
+                          {nom}
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="club-note">
+                    Aucun joueur inscrit pour le club pour l'instant.
+                  </p>
+                )}
+              </section>
+
+            </div>
+            <section hidden={!parametres} className="club-section" aria-labelledby="titre-parametres">
+              <h2 id="titre-parametres" className="club-section-title">Logo et couleurs du club</h2>
               <p className="club-note">
                 Logo et couleurs du club, affichés sur toute l'application par
                 tous les comptes du club. Logo en PNG ou SVG statique,
@@ -848,174 +1038,6 @@ export default function Club() {
                 </p>
               )}
             </section>
-
-            <section className="club-section" aria-labelledby="titre-coachs">
-              <h2 id="titre-coachs" className="club-section-title">
-                Coachs
-              </h2>
-              {coachsErr ? (
-                <p className="club-err" role="alert">
-                  {coachsErr}
-                </p>
-              ) : coachs.length > 0 ? (
-                <ul className="coach-list">
-                  {coachs.map((c) => (
-                    <li key={c.nom} className="coach-row">
-                      <span className="coach-name">{c.nom}</span>
-                      {c.club && <span className="coach-club">{c.club}</span>}
-                      {c.login ? (
-                        <span className="club-badge">compte</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="chip-x"
-                          aria-label={`Retirer ${c.nom}`}
-                          onClick={() => void retirerCoach(c)}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="club-note">
-                  Aucun coach pour l'instant : ajoutez les coachs sans compte en
-                  bas de section.
-                </p>
-              )}
-              <div className="coach-add-row">
-                <input
-                  type="text"
-                  placeholder="Ajouter un coach par son nom"
-                  value={nomCoach}
-                  maxLength={80}
-                  onChange={(e) => setNomCoach(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void ajouterCoachNom();
-                    }
-                  }}
-                />
-                <button type="button" disabled={coachEnCours} onClick={() => void ajouterCoachNom()}>
-                  Ajouter
-                </button>
-              </div>
-              {coachMsg && (
-                <p className="club-err" role="alert">
-                  {coachMsg}
-                </p>
-              )}
-            </section>
-
-            <section className="club-section" aria-labelledby="titre-joueurs">
-              <h2 id="titre-joueurs" className="club-section-title">
-                Joueurs du club
-              </h2>
-              {joueursErr ? (
-                <p className="club-err" role="alert">
-                  {joueursErr}
-                </p>
-              ) : joueurs.length > 0 ? (
-                <>
-                  <p className="club-note">
-                    Magasin du club, en lecture seule ici : le gestionnaire
-                    ajoute et retire les joueurs, les coachs les lisent.
-                    Prénom + nom uniquement (RGPD v1.1).
-                  </p>
-                  <div className="club-players">
-                    {joueurs.map((nom) => (
-                      <span key={nom} className="player-chip">
-                        {nom}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="club-note">
-                  Aucun joueur inscrit pour le club pour l'instant.
-                </p>
-              )}
-            </section>
-
-            {equipesErr ? (
-              <p className="club-err" role="alert">
-                {equipesErr}
-              </p>
-            ) : (
-              // Lot L3 (cadrage 06) : toutes les sections en vue club entière
-              // (même vides) ; seule la section de la catégorie en vue
-              // « ma catégorie ».
-              sections
-                .filter((s) => !vueRestreinte || s.cat === (moi?.categorie ?? null))
-                .map((s) => (
-                  <section
-                    key={s.cat}
-                    className="club-section"
-                    aria-labelledby={`titre-${s.cat}`}
-                  >
-                    <h2 id={`titre-${s.cat}`} className="club-section-title">
-                      {s.cat}
-                    </h2>
-                    {s.equipes.map((eq) => (
-                      <EquipeCard
-                        key={eq.id}
-                        eq={eq}
-                        majEquipe={majEquipe(eq.id)}
-                        preparer={() => preparer(eq)}
-                        supprimerEffectif={() => supprimerEffectif(eq)}
-                      />
-                    ))}
-                    <button
-                      type="button"
-                      className="club-file-btn"
-                      disabled={effectifEnCours}
-                      onClick={() => {
-                        setEffectifOuvert((o) => (o === s.cat ? null : s.cat));
-                        setEffectifMsg(null);
-                      }}
-                    >
-                      {effectifOuvert === s.cat ? "Fermer" : "Ajouter un effectif"}
-                    </button>
-                    {effectifOuvert === s.cat && (
-                      <div className="coach-add-row">
-                        <input
-                          type="text"
-                          placeholder="Nom de l'effectif (ex. « U8A »)"
-                          value={nomEffectif}
-                          maxLength={80}
-                          onChange={(e) => setNomEffectif(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              void ajouterEffectif(
-                                s.cat === "Sans catégorie" ? null : s.cat
-                              );
-                            }
-                          }}
-                        />
-                        <button
-                          type="button"
-                          disabled={effectifEnCours}
-                          onClick={() =>
-                            void ajouterEffectif(
-                              s.cat === "Sans catégorie" ? null : s.cat
-                            )
-                          }
-                        >
-                          Créer
-                        </button>
-                      </div>
-                    )}
-                    {effectifMsg && (
-                      <p className="club-err" role="alert">
-                        {effectifMsg}
-                      </p>
-                    )}
-                  </section>
-                ))
-            )}
           </>
         ) : (
           <p className="club-loading">Chargement…</p>

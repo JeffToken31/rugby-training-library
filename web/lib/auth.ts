@@ -3,6 +3,8 @@
 // HttpOnly : le navigateur l'envoie, le client ne le lit jamais.
 
 import type { Equipe, GroupeEquipe, MinutageDerivee, SessionPlan } from "./types";
+import { clearAccountDrafts, listDrafts } from "./draft";
+import { clearPrefill } from "./prefill";
 import type { ClubTheme } from "./theme";
 
 export interface Moi {
@@ -53,6 +55,12 @@ async function erreurDe(res: Response, defaut: string): Promise<never> {
   throw new Error(`${message} (HTTP ${res.status})`);
 }
 
+// Réinitialise les vues déjà ouvertes lorsqu'un autre onglet change de compte.
+export const ACCOUNT_CHANGE_KEY = "rtrl-account-change";
+function signalerChangementCompte() {
+  try { localStorage.setItem(ACCOUNT_CHANGE_KEY, String(Date.now())); } catch {}
+}
+
 /** Identité du compte courant, ou null si déconnecté (401). */
 export async function fetchMoi(): Promise<Moi | null> {
   const res = await fetch("/api/moi", { cache: "no-store" });
@@ -79,6 +87,7 @@ export async function inscrire(
     body: JSON.stringify(corps),
   });
   if (!res.ok) await erreurDe(res, "Inscription impossible");
+  signalerChangementCompte();
   return (await res.json()) as Moi;
 }
 
@@ -90,15 +99,25 @@ export async function connecter(login: string, password: string): Promise<Moi> {
     body: JSON.stringify({ login, password }),
   });
   if (!res.ok) await erreurDe(res, "Connexion impossible");
+  signalerChangementCompte();
   return (await res.json()) as Moi;
 }
 
-export async function seDeconnecter(): Promise<void> {
+export function confirmerDeconnexion(login: string): boolean {
+  return listDrafts(login).length === 0 || window.confirm(
+    "La déconnexion efface les brouillons de ce compte sur cet appareil. Les versions enregistrées sur votre compte restent disponibles. Se déconnecter ?"
+  );
+}
+
+export async function seDeconnecter(login: string): Promise<void> {
   const res = await fetch("/api/auth/deconnexion", {
     method: "POST",
     cache: "no-store",
   });
   if (!res.ok) await erreurDe(res, "Déconnexion impossible");
+  clearAccountDrafts(login);
+  clearPrefill();
+  signalerChangementCompte();
 }
 
 export async function listerBrouillons(): Promise<BrouillonRef[]> {

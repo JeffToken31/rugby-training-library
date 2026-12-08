@@ -15,7 +15,8 @@
 // pas d'URL de séance — l'EN ATTENTE d'un partage par lien est documenté au
 // rapport.
 
-import type { Fiche, SessionPlan } from "./types";
+import { terrainDuPlan } from "./terrain";
+import type { Fiche } from "./types";
 import type { Proposition } from "./auth";
 
 export type PartageMode = "shared" | "text-shared" | "downloaded" | "cancelled";
@@ -42,39 +43,26 @@ function savedLabel(iso: string): string {
   return d.toLocaleString("fr-FR", { hour12: false });
 }
 
-function titreAtelier(id: string, fiches?: Record<string, Fiche>): string {
-  return fiches?.[id]?.title ?? id;
-}
-
-export function recapTextePlan(p: Proposition, fiches?: Record<string, Fiche>): string {
-  const plan: SessionPlan = p.plan;
-  const l: string[] = [];
-  l.push(`Séance : ${p.titre || plan.title || "Séance"}`);
-  if (p.saved_at) l.push(`Préparée le ${savedLabel(p.saved_at)}`);
-  const team = plan.team;
-  if (team) {
-    l.push(
-      `Équipe : ${team.nom}` +
-        (team.club ? ` (${team.club})` : "") +
-        (team.categorie ? ` ${team.categorie}` : "") +
-        (team.effectif !== null ? ` — ${team.effectif} joueurs` : "")
-    );
-  }
-  if (plan.coaches) l.push(`Éducateurs : ${plan.coaches}`);
-  const m = p.minutage;
+export function recapTextePlan(p: Proposition, fiches: Record<string, Fiche> = {}): string {
+  const t = terrainDuPlan(p.plan, fiches, p.titre || p.plan.title, p.minutage);
+  const l = ["Séance : " + t.titre];
+  if (p.saved_at) l.push("Préparée le " + savedLabel(p.saved_at));
+  if (t.equipe) l.push("Équipe : " + t.equipe);
+  l.push("Effectif de séance : " + (t.effectif ?? "à préciser"));
+  if (t.groupes.length) l.push(t.groupes.join(" / "));
+  if (t.coachs) l.push("Éducateurs : " + t.coachs);
+  if (t.objectif) l.push("Objectif : " + t.objectif);
+  const m = t.minutage;
   l.push(
     `Créneau ${m.creneau_min} min · planifié ${m.planifie_min} min · ` +
-      `marge ${m.marge_min} min · opposition ${m.opposition_min} min`
+      `marge ${m.marge_min} min · opposition ${m.opposition_min} min` +
+      (m.partiel ? " (total partiel)" : "")
   );
-  for (const b of plan.blocks ?? []) {
-    const label = b.label && b.label !== b.kind ? `${b.kind} — ${b.label}` : b.kind;
-    let line = `• ${label}` + (b.duration_min != null ? ` (${b.duration_min} min)` : "");
-    const ids = new Set<string>();
-    for (const id of b.variant_ids ?? []) if (id) ids.add(id);
-    for (const r of b.rounds ?? [])
-      for (const a of r.assignments ?? []) if (a.variant_id) ids.add(a.variant_id);
-    if (ids.size > 0) line += " — " + [...ids].map((id) => titreAtelier(id, fiches)).join(", ");
-    l.push(line);
+  for (const b of t.blocs) {
+    l.push("• " + b.titre + (b.duree != null ? " · " + b.duree + " min" : " · durée à préciser"));
+    if (b.coach) l.push("En charge : " + b.coach);
+    for (const r of b.rotations) l.push(r.titre, ...r.affectations);
+    for (const a of b.ateliers) l.push(a.titre, a.consigne);
   }
   l.push("— Rugby Training Library");
   return l.join("\n");
@@ -108,7 +96,10 @@ export function partagerPieceJointe(file: File, recap: string): Promise<PartageM
         if (hasShare) {
           return n
             .share({ text: recap })
-            .then(() => "text-shared" as const)
+            .then(() => {
+              download(file);
+              return "text-shared" as const;
+            })
             .catch((err2: unknown) => {
               if (err2 && (err2 as { name?: string }).name === "AbortError")
                 return "cancelled" as const;

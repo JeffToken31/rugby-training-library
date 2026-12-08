@@ -69,12 +69,19 @@ export interface Card {
   planning_max_seconds: number | null;
   duration_status: DurationStatus | null;
   media: Media;
+  video_link?: {
+    url: string;
+    title: string | null;
+    is_variant: boolean;
+    variant_note: string | null;
+    origin: string;
+  } | null;
 }
 
 export interface FieldEntry {
   origin: string | null;
   state: FieldState;
-  value: string | number | null;
+  value: string | number | string[] | null;
   provenance: Record<string, unknown> | null;
 }
 
@@ -160,16 +167,27 @@ export interface Fiche extends Card {
   age_source: string | null;
   source: SourceEntry | null;
   locator: string | null;
-  references: Array<Record<string, unknown>> | null;
+  references: Array<{
+    source_id: string;
+    source: SourceEntry;
+    locator: string | null;
+    summary: string | null;
+  }> | null;
   observation: string | Record<string, unknown> | null;
   coach_cues: string | string[] | Record<string, unknown> | null;
-  source_conflicts: unknown;
+  source_conflicts: Array<{ field: string; note: string }> | null;
   bout_seconds: number | null;
   preparation_questions: PreparationQuestion[];
   planning_duration: PlanningDuration | null;
   tagging: Record<string, unknown> | null;
   missing_review: MissingReview | null;
-  duplicate_review: unknown;
+  duplicate_review: Array<{
+    left_id: string;
+    right_id: string;
+    decision: string;
+    reason: string;
+    origin: string;
+  }> | null;
   warmup_usage: WarmupUsage | null;
   quality: QualityDetail;
 }
@@ -235,6 +253,7 @@ export interface SessionSlot {
 }
 
 export interface SessionRound {
+  coach?: string | null;
   work_min: number;
   transition_min: number;
   assignments: SessionSlot[];
@@ -280,6 +299,7 @@ export interface Equipe {
 }
 
 export interface SessionPlan {
+  source_proposition_id?: number;
   schema_version?: number;
   id: string;
   title: string;

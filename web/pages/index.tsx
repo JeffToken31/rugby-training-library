@@ -1,343 +1,198 @@
-// Page principale : catalogue (S1) + filtres (S2) + fiche (S3) +
-// aucun résultat (S4) + squelettes (S5). Liste en état React : pas de
-// 404 au refresh, un seul chargement initial. La seule autre route est
-// « /connexion » (lot 5). Recherche et filtres côté client — miroir exact
-// de webapp.select_catalogue.
-
-import { useEffect, useMemo, useState } from "react";
-import type { CatalogueView, Fiche, Card } from "../lib/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Card, CatalogueView, Fiche, SessionPlan } from "../lib/types";
 import { fetchCatalogue, fetchFiche } from "../lib/api";
-import { fetchMoi, seDeconnecter } from "../lib/auth";
+import { confirmerDeconnexion, fetchMoi, seDeconnecter, type Moi } from "../lib/auth";
 import { appliquerThemeClub } from "../lib/theme";
-import type { Moi } from "../lib/auth";
-import { selectCards } from "../lib/filter";
 import { consommerPrefill, type PrefillPayload } from "../lib/prefill";
-import CatalogCard from "../components/CatalogCard";
+import { loadDraft, prepareGuestTransfer } from "../lib/draft";
+import CatalogueBrowser from "../components/CatalogueBrowser";
 import FicheDetail from "../components/FicheDetail";
-import FiltersSheet from "../components/FiltersSheet";
 import SessionBuilder from "../components/SessionBuilder";
+import MySessions from "../components/MySessions";
+import TerrainView from "../components/TerrainView";
+import WorkspaceNav from "../components/WorkspaceNav";
 
-const PAGE = 30; // 168 fiches : on n'affiche pas tout d'un coup (maquette).
-
-type Theme = "light" | "dark";
+const catalogue = "ateliers";
+function readRoute() {
+  const part = window.location.hash.slice(1);
+  return /^(ateliers|seances|preparer|terrain|fiche\/[\w.-]+)$/.test(part) ? part : catalogue;
+}
+function go(part: string) {
+  if (readRoute() !== part) window.location.hash = part;
+}
 
 export default function Home() {
+  const [route, setRoute] = useState(catalogue);
   const [view, setView] = useState<CatalogueView | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [query, setQuery] = useState("");
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [match, setMatch] = useState<"all" | "any">("all");
-  const [warmupOnly, setWarmupOnly] = useState(false);
-  // Défaut produit (décision coach 2026-11-18) : les fiches incomplètes sont
-  // affichées avec leur badge d'état ; l'interrupteur sert à les masquer.
-  const [showIncomplete, setShowIncomplete] = useState(true);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(PAGE);
-
-  const [selectedCard, setSelectedCard] = useState<Card | null>(null);
-  const [selectedFiche, setSelectedFiche] = useState<Fiche | null>(null);
-  const [ficheError, setFicheError] = useState<string | null>(null);
-
-  // Lot 3 : le constructeur de séance s'ouvre par le CTA bas (pas de routing
-  // client, comme la fiche) ; le retour passe par la flèche du header.
-  const [seanceOpen, setSeanceOpen] = useState(false);
-
-  // Lot L4 : snapshot écrit par la page « club » (préremplissage du
-  // constructeur sans écran intermédiaire) — consommé une seule fois, à la
-  // première ouverture.
-  const [prefill, setPrefill] = useState<PrefillPayload | null>(null);
-
-  const [theme, setTheme] = useState<Theme>("light");
-
-  // Lot 5 : identité du compte courant (null si déconnecté) ; le cookie
-  // HttpOnly est lu par le serveur seul, jamais par le client.
+  const [loadError, setLoadError] = useState("");
   const [moi, setMoi] = useState<Moi | null>(null);
+  const [ready, setReady] = useState(false);
+  const [accountError, setAccountError] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [details, setDetails] = useState<Fiche | null>(null);
+  const [ficheError, setFicheError] = useState("");
+  const [editor, setEditor] = useState<{key:number, plan?:SessionPlan, fromAccount?:boolean, fresh?:boolean, prefill?:PrefillPayload} | null>(null);
+  const [activePlan, setActivePlan] = useState<SessionPlan | null>(null);
+  const [terrain, setTerrain] = useState<SessionPlan | null>(null);
+  const [chosen, setChosen] = useState<Card | null>(null);
+  const [picking, setPicking] = useState(false);
+  const choose = useRef<((c: Card) => void) | null>(null);
+  const editorCount = useRef(0);
+  const scrolls = useRef(new Map<string, number>());
+  const ficheId = route.startsWith("fiche/") ? route.slice(6) : null;
 
   useEffect(() => {
     let live = true;
-    // Lot L4 : si la page « club » a écrit un snapshot, le constructeur
-    // s'ouvre directement (la consommation est unique et idempotente).
-    const pf = consommerPrefill();
-    if (pf) {
-      setPrefill(pf);
-      setSeanceOpen(true);
-    }
-    fetchCatalogue()
-      .then((v) => live && setView(v))
-      .catch((e: Error) => live && setLoadError(e.message));
-    fetchMoi()
-      .then((m) => live && setMoi(m))
-      .catch(() => live && setMoi(null));
-    return () => {
-      live = false;
+    let previous = readRoute();
+    setRoute(previous);
+    const changed = () => {
+      const current = readRoute();
+      scrolls.current.set(previous, window.scrollY);
+      previous = current;
+      if (current !== catalogue && !current.startsWith("fiche/")) {
+        choose.current = null;
+        setPicking(false);
+      }
+      setRoute(current);
     };
+    window.addEventListener("hashchange", changed);
+    fetchCatalogue().then(v => { if (live) setView(v); })
+      .catch((e: Error) => { if (live) setLoadError(e.message); });
+    fetchMoi().then(m => {
+      if (!live) return;
+      setMoi(m);
+      const prefill = consommerPrefill(m?.login ?? null);
+      if (prefill) {
+        setEditor({key: ++editorCount.current, fresh: true, prefill});
+        go("preparer");
+      }
+    }).catch(() => {
+      if (live) setAccountError("Compte inaccessible. Seules les données invitées sont disponibles.");
+    }).finally(() => { if (live) setReady(true); });
+    return () => { live = false; window.removeEventListener("hashchange", changed); };
   }, []);
 
-  const deconnexion = async () => {
-    // Sans état côté serveur (jeton signé, cadrage A1) : le serveur efface
-    // le cookie, l'état local suit immédiatement.
-    try {
-      await seDeconnecter();
-    } finally {
-      setMoi(null);
-    }
-  };
-
-  // Thème : persisté côté client, jamais de mismatch SSR.
   useEffect(() => {
-    const saved = window.localStorage.getItem("rtrl-theme");
-    if (saved === "dark" || saved === "light") setTheme(saved);
-  }, []);
+    const frame = requestAnimationFrame(() => window.scrollTo(0, scrolls.current.get(route) ?? 0));
+    return () => cancelAnimationFrame(frame);
+  }, [route]);
 
+  useEffect(() => {
+    if (!ficheId) return;
+    let live = true;
+    setDetails(null);
+    setFicheError("");
+    fetchFiche(ficheId).then(f => { if (live) setDetails(f); })
+      .catch((e: Error) => { if (live) setFicheError(e.message); });
+    return () => { live = false; };
+  }, [ficheId]);
+
+  useEffect(() => {
+    if (ready && route === "preparer" && !editor) {
+      setEditor({key: ++editorCount.current, plan: loadDraft(moi?.login ?? null)?.plan});
+    }
+  }, [route, ready, editor, moi]);
+
+  useEffect(() => {
+    try { if (localStorage.getItem("rtrl-theme") === "dark") setTheme("dark"); } catch {}
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("rtrl-theme", theme);
-  }, [theme]);
-
-  // Lot peaufinage B : l'identité du club (couleurs) s'applique à la
-  // surface entière ; re-évaluée si le thème clair/sombre change (la
-  // couleur douce dérivée dépend de ce thème) — lib/theme.ts.
-  useEffect(() => {
     appliquerThemeClub(moi?.theme ?? null);
   }, [moi, theme]);
 
-  const cards: Card[] = view?.cards ?? [];
+  const {tagLabels, titles} = useMemo(() => ({
+    tagLabels: Object.fromEntries((view?.tag_taxonomy.tags ?? []).map(t => [t.id, t.label])),
+    titles: Object.fromEntries((view?.cards ?? []).map(c => [c.id, c.title])),
+  }), [view]);
 
-  const tagLabels = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const t of view?.tag_taxonomy?.tags ?? []) m[t.id] = t.label;
-    return m;
-  }, [view]);
+  function start(plan?: SessionPlan, fromAccount = false) {
+    setChosen(null);
+    setEditor({key: ++editorCount.current, plan, fromAccount, fresh: !plan});
+    setActivePlan(plan ?? null);
+    scrolls.current.delete("preparer");
+    go("preparer");
+  }
+  function useCard(id: string) {
+    const card = view?.cards.find(c => c.id === id);
+    if (!card || !ready) return;
+    if (choose.current) {
+      choose.current(card);
+      choose.current = null;
+      setPicking(false);
+    } else {
+      if (!editor) start(loadDraft(moi?.login ?? null)?.plan);
+      setChosen(card);
+    }
+    go("preparer");
+  }
+  function openTerrain(plan: SessionPlan) {
+    setTerrain(plan);
+    scrolls.current.delete("terrain");
+    go("terrain");
+  }
+  async function logout() {
+    if (!moi || !confirmerDeconnexion(moi.login)) return;
+    try { await seDeconnecter(moi.login); window.location.replace("/"); }
+    catch (e) { setAccountError(e instanceof Error ? e.message : "Déconnexion impossible."); }
+  }
 
-  // Couverture réelle du corpus par tag (fiches incomplètes comprises) :
-  // un tag « Placage (1) » montre la vérité du catalogue, pas un filtre en panne.
-  const tagCounts = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const c of cards) for (const t of c.tag_ids) m[t] = (m[t] ?? 0) + 1;
-    return m;
-  }, [cards]);
-
-  const filtered = useMemo(
-    () =>
-      selectCards(cards, {
-        query,
-        tagIds: selectedTags,
-        match,
-        includeIncomplete: showIncomplete,
-        usage: warmupOnly ? "WARMUP" : null,
-      }),
-    [cards, query, selectedTags, match, showIncomplete, warmupOnly]
-  );
-
-  // Fiches masquées uniquement par l'interrupteur « incomplètes » : sert à
-  // l'état vide honnête (« 1 fiche incomplète correspond — l'afficher ? »).
-  const hiddenIncomplete = useMemo(() => {
-    if (showIncomplete || filtered.length > 0) return 0;
-    const withAll = selectCards(cards, {
-      query,
-      tagIds: selectedTags,
-      match,
-      includeIncomplete: true,
-      usage: warmupOnly ? "WARMUP" : null,
-    });
-    return withAll.length - filtered.length;
-  }, [cards, query, selectedTags, match, showIncomplete, warmupOnly, filtered.length]);
-
-  const shown = filtered.slice(0, visibleCount);
-
-  const openFiche = (id: string) => {
-    const card = cards.find((c) => c.id === id) ?? null;
-    setSelectedCard(card);
-    setSelectedFiche(null);
-    setFicheError(null);
-    window.scrollTo({ top: 0 });
-    fetchFiche(id)
-      .then((f) => setSelectedFiche(f))
-      .catch((e: Error) => setFicheError(e.message));
-  };
-
-  const closeFiche = () => {
-    setSelectedCard(null);
-    setSelectedFiche(null);
-    setFicheError(null);
-  };
-
-  const toggleTag = (id: string) =>
-    setSelectedTags((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-
-  const resetFilters = () => {
-    setSelectedTags([]);
-    setMatch("all");
-    setWarmupOnly(false);
-    setShowIncomplete(true); // retour au défaut produit : tout afficher
-    setQuery("");
-  };
-
-  const filtersActive =
-    selectedTags.length > 0 || warmupOnly || showIncomplete || query.trim() !== "";
-
+  const section = route === catalogue || ficheId ? "ateliers" : "seances";
+  const displayedFiche = details?.id === ficheId ? details : null;
   return (
     <div className="app">
       <header className="app-header">
         <div className="app-title-row">
-          {(selectedCard || seanceOpen) && (
-            <button
-              className="back-btn"
-              onClick={() => (selectedCard ? closeFiche() : setSeanceOpen(false))}
-              aria-label="Retour au catalogue"
-            >
-              ←
-            </button>
-          )}
-          {moi?.theme?.logo && (
-            <img className="app-logo" src={moi.theme.logo} alt="Logo du club" />
-          )}
-          <h1 className="app-title">Rugby Training Library</h1>
-          {moi ? (
-            <>
-              <a
-                className="compte-chip"
-                href="/club"
-                title={`Connecté en tant que ${moi.login}${moi.club ? ` · ${moi.club}` : ""}${moi.categorie ? ` · ${moi.categorie}` : ""} — voir la page club`}
-              >
-                Bonjour {moi.login}
-                {moi.club ? <span className="compte-chip-sub"> — {moi.club}</span> : null}
-              </a>
-              <button className="compte-logout" onClick={() => void deconnexion()}>
-                Se déconnecter
-              </button>
-            </>
-          ) : (
-            <a className="compte-link" href="/connexion">
-              Espace coach
-            </a>
-          )}
-          <button
-            className="theme-btn"
-            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
-            aria-label={theme === "light" ? "Passer en thème sombre" : "Passer en thème clair"}
-          >
-            {theme === "light" ? "🌙" : "☀️"}
-          </button>
+          {ficheId && <button className="back-btn" onClick={() => go(catalogue)} aria-label="Retour au catalogue">←</button>}
+          {moi?.theme?.logo && <img className="app-logo" src={moi.theme.logo} alt="Logo du club" />}
+          <h1 className="app-title">{route === "preparer" ? "Préparer ma séance" : route === "terrain" ? "Vue terrain" : "Rugby Training Library"}</h1>
+          {moi ? <button className="compte-logout" onClick={() => void logout()} aria-label={`Se déconnecter (${moi.login})`}>Se déconnecter</button>
+            : <a className="compte-link" onClick={event => {
+              if (route !== "preparer" || !activePlan || !prepareGuestTransfer(activePlan)) return;
+              event.preventDefault();
+              window.location.assign("/connexion?retour=brouillon");
+            }} href={section === "seances" ? "/connexion?retour=seances" : "/connexion"}>Espace coach</a>}
+          <button className="theme-btn" aria-label={theme === "light" ? "Passer en thème sombre" : "Passer en thème clair"} onClick={() => {
+            const next = theme === "light" ? "dark" : "light";
+            setTheme(next);
+            try { localStorage.setItem("rtrl-theme", next); } catch {}
+          }}>{theme === "light" ? "🌙" : "☀️"}</button>
         </div>
-
-        {!selectedCard && !seanceOpen && (
-          <>
-            <input
-              className="search-input"
-              type="search"
-              placeholder="Rechercher (titre, résumé, titre original)…"
-              aria-label="Rechercher un exercice"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setVisibleCount(PAGE);
-              }}
-            />
-            <div className="toolbar-row">
-              <button
-                className="filters-btn"
-                aria-expanded={filtersOpen}
-                aria-haspopup="dialog"
-                onClick={() => setFiltersOpen(true)}
-              >
-                Filtres{selectedTags.length > 0 ? ` (${selectedTags.length})` : ""}
-              </button>
-              <span className="count" aria-live="polite">
-                {view ? `${filtered.length} fiche${filtered.length > 1 ? "s" : ""}` : "…"}
-              </span>
-            </div>
-          </>
-        )}
+        <WorkspaceNav active={section}/>
       </header>
-
       <main className="app-main">
-        {selectedCard ? (
-          <FicheDetail fiche={selectedFiche} tagLabels={tagLabels} error={ficheError} />
-        ) : seanceOpen ? (
-          <SessionBuilder view={view} moi={moi} prefill={prefill} />
-        ) : loadError ? (
-          <div className="empty">
-            <h2>Catalogue indisponible</h2>
-            <p>{loadError}</p>
-          </div>
-        ) : !view ? (
+        {accountError && <p role="status">{accountError}</p>}
+        <div hidden={route !== catalogue}>
+          {picking && <p className="return-editor"><button onClick={() => go("preparer")}>Annuler le choix et revenir à la séance</button></p>}
+          <CatalogueBrowser view={view} loadError={loadError} tagLabels={tagLabels}
+            onOpen={id => go("fiche/" + id)} onUse={useCard}/>
+        </div>
+        {ficheId && (
           <>
-            <div className="skeleton skeleton-line" style={{ width: "60%" }} />
-            <div className="skeleton skeleton-line" style={{ width: "40%" }} />
-            {[0, 1, 2, 3].map((i) => (
-              <div className="skeleton skeleton-card" key={i} />
-            ))}
-          </>
-        ) : filtered.length === 0 ? (
-          <div className="empty">
-            <h2>Aucun résultat</h2>
-            {hiddenIncomplete > 0 && (
-              <>
-                <p>
-                  {hiddenIncomplete === 1
-                    ? "1 fiche incomplète correspond à ces critères mais est masquée par l'interrupteur « Afficher les fiches incomplètes »."
-                    : `${hiddenIncomplete} fiches incomplètes correspondent à ces critères mais sont masquées par l'interrupteur « Afficher les fiches incomplètes ».`}
-                </p>
-                <button className="load-more-btn" onClick={() => setShowIncomplete(true)}>
-                  Inclure les fiches incomplètes
-                </button>
-              </>
-            )}
-            <p>
-              {hiddenIncomplete === 0 &&
-                (filtersActive
-                  ? "Aucune fiche ne correspond à ces critères."
-                  : "Le catalogue est vide.")}
-            </p>
-            <button className="load-more-btn" onClick={resetFilters}>
-              Réinitialiser les filtres
-            </button>
-          </div>
-        ) : (
-          <>
-            {shown.map((card) => (
-              <CatalogCard key={card.id} card={card} tagLabels={tagLabels} onOpen={openFiche} />
-            ))}
-            {filtered.length > shown.length && (
-              <button className="load-more-btn" onClick={() => setVisibleCount((n) => n + PAGE)}>
-                Continuer ({filtered.length - shown.length} restante{filtered.length - shown.length > 1 ? "s" : ""})
+            <FicheDetail fiche={displayedFiche} tagLabels={tagLabels} error={ficheError || null}
+              onOpenRelated={id => go("fiche/" + id)} cardTitles={titles}/>
+            {displayedFiche && <div className="bottom-cta">
+              {activePlan && <small>{activePlan.title}</small>}
+              <button disabled={!ready || !view} onClick={() => useCard(ficheId)}>
+                {picking ? "Choisir cet atelier" : "Ajouter à ma séance"}
               </button>
-            )}
+            </div>}
           </>
         )}
+        {route === "seances" && ready && <MySessions moi={moi} onOpen={start} onTerrain={openTerrain}/>}
+        {editor && ready && <div hidden={route !== "preparer"}>
+          <SessionBuilder key={editor.key} view={view} moi={moi} prefill={editor.prefill ?? null}
+            initialDraft={editor.plan} initialFromAccount={editor.fromAccount} fresh={editor.fresh} chosenExercise={chosen}
+            onConsumeExercise={() => setChosen(null)} onPlanChange={setActivePlan}
+            onBrowseExercises={fn => { choose.current = fn; setPicking(true); go(catalogue); }}
+            onTerrain={openTerrain}/>
+        </div>}
+        {route === "terrain" && ready && <TerrainView plan={terrain ?? activePlan ?? loadDraft(moi?.login ?? null)?.plan ?? null}/>}
+        {!ready && section === "seances" && <p role="status">Ouverture de votre espace…</p>}
       </main>
-
-      {filtersOpen && (
-        <FiltersSheet
-          tags={view?.tag_taxonomy?.tags ?? []}
-          tagCounts={tagCounts}
-          selectedTags={selectedTags}
-          onToggleTag={toggleTag}
-          warmupOnly={warmupOnly}
-          onToggleWarmup={() => setWarmupOnly((v) => !v)}
-          showIncomplete={showIncomplete}
-          onToggleIncomplete={() => setShowIncomplete((v) => !v)}
-          match={match}
-          onMatch={setMatch}
-          count={filtered.length}
-          onReset={resetFilters}
-          onApply={() => {
-            setVisibleCount(PAGE);
-            setFiltersOpen(false);
-          }}
-        />
-      )}
-
-      {/* CTA fixe : le constructeur n'est accessible que depuis la liste. */}
-      {!selectedCard && !seanceOpen && (
-        <div className="bottom-cta">
-          <button onClick={() => setSeanceOpen(true)}>Nouvelle séance</button>
-        </div>
-      )}
+      {route === catalogue && !picking && <div className="bottom-cta">
+        <button disabled={!ready} onClick={() => start()}>Nouvelle séance</button>
+      </div>}
     </div>
   );
 }
