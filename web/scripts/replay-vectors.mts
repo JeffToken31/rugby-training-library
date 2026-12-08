@@ -43,13 +43,13 @@ function comparer(nom: string, attendu: unknown, obtenu: unknown, champ: string)
   }
 }
 
-// Séances : miroir de session_plan.validate + webapp.minutage_derivee.
+// Séances : miroir de session_plan.validate + session_plan.minutage_derivee.
 for (const vec of vectors.sessions) {
   const check = validerLocale(vec.plan, vec.etat);
   comparer(vec.name, vec.expected, check, "séance");
 }
 
-// Filtres : miroir de webapp.select_catalogue sur le vrai APPLICATION.json.
+// Filtres : miroir de backend.catalogue.select_catalogue sur le vrai APPLICATION.json.
 const cards: Card[] = payload.exercises.map((e: any) => ({
   id: e.id,
   title: e.title,

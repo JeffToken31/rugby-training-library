@@ -7,11 +7,11 @@ produit, voir [PROJECT.md](../PROJECT.md) ; pour lancer et reconstruire, voir
 
 ## Vue d’ensemble
 
-Le Python du dépôt tient en **deux packages** à la racine, séparés par
-responsabilité, plus des **points d’entrée fins** :
+Le dépôt réunit un front Next.js et deux packages Python. Trois scripts à la racine donnent accès aux commandes courantes.
 
 | Élément | Rôle |
 |---|---|
+| [web/](../web/) | Interface mobile. Les pages sont dans `pages/`, les écrans et composants dans `components/`, les appels API et les calculs côté navigateur dans `lib/`. Le build produit `web/out/`. |
 | `backend/` | Le serveur applicatif (Python standard, wsgiref) : lit le catalogue en lecture seule, gère l’état (SQLite), sert le front compilé. |
 | `corpus/` | La construction, l’enrichissement et l’export du catalogue, **hors ligne**. |
 | `webapp.py`, `pipeline.py`, `exercise_tags.py` | Points d’entrée fins à la racine (shims vers les packages). |

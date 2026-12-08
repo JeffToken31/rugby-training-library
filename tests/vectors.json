@@ -1,5 +1,5 @@
 {
-  "note": "Corpus partagé n3 (tranché le 2026-11-22) : mêmes vecteurs rejoués par tests/test_vectors.py (séances via session_plan.validate + webapp.minutage_derivee, filtres via webapp.select_catalogue sur exports/APPLICATION.json) et par web/scripts/replay-vectors.mts (séances via web/lib/session.ts validerLocale, filtres via web/lib/filter.ts selectCards). Verrouille la leçon m1 : flottants entiers (7.0) acceptés des deux côtés, flottants non entiers et booléens refusés. Les messages doivent être strictement identiques côté Python et côté TS.",
+  "note": "Corpus partagé n3 (tranché le 2026-11-22) : mêmes vecteurs rejoués par tests/test_vectors.py (séances via session_plan.validate + session_plan.minutage_derivee, filtres via backend.catalogue.select_catalogue sur exports/APPLICATION.json) et par web/scripts/replay-vectors.mts (séances via web/lib/session.ts validerLocale, filtres via web/lib/filter.ts selectCards). Verrouille la leçon m1 : flottants entiers (7.0) acceptés des deux côtés, flottants non entiers et booléens refusés. Les messages doivent être strictement identiques côté Python et côté TS.",
   "sessions": [
     {
       "name": "trame-70-90",

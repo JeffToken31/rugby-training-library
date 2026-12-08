@@ -1,4 +1,4 @@
-// Lot 3 — miroir client exact de session_plan.py + webapp.valider_seance.
+// Lot 3 — miroir client exact de backend/domain/session_plan.py.
 // Le but : recalcul immédiat (live) des contrôles structurels dans l'UI,
 // avec les mêmes messages et le même ordre que le serveur. Le bouton
 // « Vérifier (serveur) » reste la référence (POST /api/seances/valider).
@@ -26,7 +26,7 @@ function positive(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
 }
 
-// Miroir de webapp.minutage_derivee (tous les types, jamais stockée).
+// Miroir de session_plan.minutage_derivee (tous les types, jamais stockée).
 export function minutageDerivee(plan: SessionPlan): MinutageDerivee {
   // m1 : durées normalisées comme session_plan.entier (flottants entiers →
   // entier strict, le reste → null) — mêmes ensets acceptés que le serveur.

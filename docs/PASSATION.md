@@ -5,14 +5,17 @@ l’organisation détaillée du code, voir [ORGANISATION_CODE.md](ORGANISATION_C
 les règles de contribution, [AGENTS.md](../AGENTS.md) ; le périmètre produit,
 [PROJECT.md](../PROJECT.md).
 
-## État courant
+## Intégration de la V1
 
-- **Branche** : `refonte/organisation-code` — **6 commits devant `main`, pas
-  encore mergé** (décision de merge à prendre). `main` pointe sur `56079c6`.
-- **Working tree** : propre.
-- **Tests** : 309 verts.
-- **App** : fonctionnelle — front et API vérifiés en direct (`python3 webapp.py`
-  → http://localhost:8347).
+`main` réunit le parcours éducateur, le correctif DOMPurify et les sept
+commits de réorganisation entre `56079c6` et `21c25d6`. Les branches de mission,
+de cadrage U8 et de parcours éducateur sont incluses dans cet historique.
+
+Les contrôles d’intégration couvrent les 309 tests Python, les vecteurs
+TypeScript, la compilation du front et une reconstruction sur base vierge.
+Sur 187 fichiers produits, seul `generated_at` dans `ETAT_COLLECTE.json`
+varie. Avec une base de test créée avant la réorganisation, le navigateur
+a rouvert un brouillon et téléchargé le PDF d’une proposition existante.
 
 ## Ce qui a été fait (cette session)
 
@@ -28,15 +31,17 @@ Chantier de réorganisation V1, **sans aucun changement de comportement** :
 6. Doc : `ORGANISATION_CODE.md` + alignement README / CONTRAT_APPLICATION /
    v2-cadrage / PROJECT.
 
-Détail commit par commit : `git log main..HEAD`.
+Pour consulter les sept commits du chantier, utiliser `git log --oneline 56079c6..21c25d6`.
 
 ## Comment vérifier (avant toute intervention)
 
 ```sh
-cd /home/basset-j/rugby-training-library
-python3 -m unittest discover -s tests -q                # 309 tests
-python3 pipeline.py --db /tmp/x.sqlite --out /tmp/x     # reconstruction hors ligne
-python3 webapp.py                                       # app — Ctrl+C pour arrêter
+# Depuis la racine du dépôt
+(cd web && npm ci && npm run test:vectors && npm run build)
+python3 -m unittest discover -s tests -q
+controle=$(mktemp -d)
+python3 pipeline.py --db "$controle/catalogue.sqlite" --out "$controle/exports"
+python3 webapp.py
 ```
 
 Principe cardinal du chantier : **zéro changement de comportement**. Tout
@@ -45,14 +50,12 @@ découpage se prouve par les tests + une empreinte identique avant/après
 
 ## Prochaines étapes / points de décision
 
-1. **Merge de la branche** : `refonte/organisation-code` n’est pas mergé dans
-   `main`. Le chantier est complet et vérifié — à arbitrer.
-2. **Charter v2 (Lot 0)** : vrai jalon suivant. `docs/v2-cadrage.md` n’est pas
+1. **Charter v2 (Lot 0)** : vrai jalon suivant. `docs/v2-cadrage.md` n’est pas
    validé ; son Lot 0 (arbitrages + base juridique RGPD) **bloque** les
    fondations v2 (tables `clubs`/`saisons`/`membres`, auth multi-rôles, scoping
    par club). Ne pas écrire de code v2 avant validation (AGENTS.md : « jamais
    de décision en silence »).
-3. **Laissé tel quel (assumé)** : le style dense de `pipeline.py`,
+2. **Laissé tel quel (assumé)** : le style dense de `pipeline.py`,
    `catalogue_v2.py` et `unified_catalogue.py` (vs PEP8 ailleurs). Reformater
    = gros diff, zéro valeur fonctionnelle.
 

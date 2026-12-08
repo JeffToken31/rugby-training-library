@@ -1,6 +1,6 @@
 import type { Card, Tag } from "./types";
 
-// Même normalisation que webapp.fold, y compris les apostrophes de clavier mobile.
+// Même normalisation que backend.catalogue.fold, y compris les apostrophes de clavier mobile.
 export function fold(text: string | null | undefined): string {
   return (text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae")
