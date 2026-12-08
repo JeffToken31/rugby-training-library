@@ -62,7 +62,17 @@ export function testDrafts() {
     assignExercise(block, target, "exception", "round");
     assert.equal(rounds[0].assignments[0].variant_id, "exception");
     assert.equal(rounds[1].assignments[1].variant_id, "fiche-test");
+    const opposition = first.blocks.find(b => b.kind === "OPPOSITION")!;
+    assignExercise(opposition, {kind: "block", blockIndex: 0}, "fiche-test", "round");
+    assert.deepEqual(opposition.variant_ids, []);
+
+    rounds[0].coach = "Coach A";
+    rounds[1].coach = "Coach B";
+    const savedRounds = parseImport(JSON.stringify(first))?.blocks.find(b => b.kind === "WORKSHOPS")?.rounds;
+    assert.deepEqual(savedRounds?.map(r => r.coach), ["Coach A", "Coach B"]);
     const next = nextRotation(rounds[0]);
+    assert.equal(next.coach, undefined);
+    assert.equal(rounds[0].coach, "Coach A");
     assert.deepEqual(next.assignments.map(x => x.station_id), ["2", "1"]);
     assert.equal(next.assignments[1].variant_id, "exception");
     assert.deepEqual(next.assignments.map(x => x.group_id), ["A", "B"]);

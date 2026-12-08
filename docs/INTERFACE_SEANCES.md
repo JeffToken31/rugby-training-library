@@ -16,6 +16,10 @@ Afficher une chronologie verticale sur téléphone. Chaque bloc s’ouvre pour r
 | Échauffement | Durée et organisation des activités ou phases. |
 | Pause ou transition | Durée si elle est planifiée et note facultative. |
 
+Un bloc d’opposition se prépare avec sa durée et sa consigne. Il ne figure pas parmi les destinations d’un exercice du catalogue. Les références déjà enregistrées dans une ancienne opposition restent consultables et peuvent être retirées.
+
+Chaque rotation d’ateliers peut avoir son propre coach. Ajouter une rotation crée une affectation de coach vide. Le responsable renseigné au niveau du bloc dans une ancienne séance conserve ce rôle. Les coachs de rotation figurent dans la vue terrain, le PDF et le récapitulatif.
+
 ## Trame et calcul du temps
 
 Sur un créneau de **90 minutes**, proposer **20 min d’opposition**, **20 min pour le bloc des deux ateliers en rotation**, puis **30 min d’opposition**. L’écran affiche **70 min planifiées**, **20 min de marge** et **50 min d’opposition**. Les valeurs suivent le [modèle U8 indicatif](PRODUCT_SCOPE.md#préparer-une-séance-u8).

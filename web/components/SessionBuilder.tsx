@@ -1,7 +1,7 @@
 import Sheet from "./Sheet";
 import ExerciseMedia from "./ExerciseMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, InputHTMLAttributes } from "react";
 import type {
   Card,
   CatalogueView,
@@ -62,6 +62,41 @@ function savedLabel(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("fr-FR", { hour12: false });
+}
+
+// Le premier toucher ou la tabulation sélectionne les minutes à remplacer.
+// Un second toucher dans le champ conserve le placement manuel du curseur.
+function MinutesInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const firstPress = useRef(false);
+  return <input {...props}
+    onPointerDown={e => { firstPress.current = document.activeElement !== e.currentTarget; }}
+    onFocus={e => e.currentTarget.select()}
+    onClick={e => {
+      if (firstPress.current) e.currentTarget.select();
+      firstPress.current = false;
+    }}
+  />;
+}
+
+function CoachSelect({ label, value, coaches, onChange }: {
+  label: string;
+  value?: string | null;
+  coaches: CoachRef[];
+  onChange: (name: string | null) => void;
+}) {
+  return (
+    <label className="seance-block-coach field">
+      <span className="field-label">{label}</span>
+      <select className="select-input" aria-label={label} value={value ?? ""}
+        onChange={e => onChange(e.target.value || null)}>
+        <option value="">— non attribué —</option>
+        {value && !coaches.some(c => c.nom === value) && <option value={value}>{value}</option>}
+        {coaches.map(c => <option key={(c.login ? "c:" : "n:") + c.nom} value={c.nom}>
+          {c.nom}{c.club ? ` (${c.club})` : ""}
+        </option>)}
+      </select>
+    </label>
+  );
 }
 
 export default function SessionBuilder({
@@ -841,6 +876,7 @@ export default function SessionBuilder({
   const targets: { label: string; target: PickerTarget; scope: "round" | "station" }[] = [];
   if (linkedCard) {
     for (const [blockIndex, block] of plan.blocks.entries()) {
+      if (block.kind === "OPPOSITION") continue;
       if (block.kind !== "WORKSHOPS") {
         targets.push({label: block.label, target: {kind: "block", blockIndex}, scope: "round"});
         continue;
@@ -884,6 +920,7 @@ export default function SessionBuilder({
       {linkedCard && (
         <section className="seance-block" aria-label="Ajouter la fiche à la séance">
           <h2>Ajouter « {linkedCard.title} »</h2>
+          {targets.length === 0 && <p>Ajoutez un bloc d’ateliers ou de jeu pour y placer cette fiche.</p>}
           <label className="field">Bloc ou station
             <select className="select-input" value={destination} onChange={e => setDestination(e.target.value)}>
               <option value="">Choisir la destination…</option>
@@ -917,7 +954,7 @@ export default function SessionBuilder({
         <div className="field-row">
           <label className="field">
             <span className="field-label">Créneau (min)</span>
-            <input
+            <MinutesInput
               className="num-input"
               type="number"
               inputMode="numeric"
@@ -1204,30 +1241,9 @@ export default function SessionBuilder({
                 </button>
               </div>
 
-              {/* Coach en charge du bloc (v1.1, 2026-11-24) : ligne dédiée,
-                  mobile-first. */}
-              {moi && coachRefs.length > 0 && (
-                <label className="seance-block-coach field">
-                  <span className="field-label">En charge</span>
-                  <select
-                    className="select-input"
-                    aria-label={`Coach en charge du bloc ${b.label}`}
-                    value={b.coach ?? ""}
-                    onChange={(e) =>
-                      updatePlan((d) => {
-                        d.blocks[bi].coach = e.target.value || null;
-                      })
-                    }
-                  >
-                    <option value="">— non attribué —</option>
-                    {coachRefs.map((c) => (
-                      <option key={(c.login ? "c:" : "n:") + c.nom} value={c.nom}>
-                        {c.nom}
-                        {c.club ? ` (${c.club})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              {(moi || b.coach) && (b.kind !== "WORKSHOPS" || b.coach) && (
+                <CoachSelect label={`Coach en charge du bloc ${b.label}`} value={b.coach} coaches={coachRefs}
+                  onChange={name => updatePlan(d => { d.blocks[bi].coach = name; })}/>
               )}
 
               {b.kind === "WORKSHOPS" ? (
@@ -1246,10 +1262,14 @@ export default function SessionBuilder({
                           </button>
                         )}
                       </div>
+                      {(moi || r.coach) && (
+                        <CoachSelect label={`Coach de la rotation ${ri + 1}`} value={r.coach} coaches={coachRefs}
+                          onChange={name => updatePlan(d => { d.blocks[bi].rounds![ri].coach = name; })}/>
+                      )}
                       <div className="field-row">
                         <label className="field">
                           <span className="field-label">Travail (min)</span>
-                          <input
+                          <MinutesInput
                             className="num-input"
                             type="number"
                             inputMode="numeric"
@@ -1272,7 +1292,7 @@ export default function SessionBuilder({
                         </label>
                         <label className="field">
                           <span className="field-label">Transition (min)</span>
-                          <input
+                          <MinutesInput
                             className="num-input"
                             type="number"
                             inputMode="numeric"
@@ -1325,7 +1345,7 @@ export default function SessionBuilder({
                 <div className="simple-block">
                   <label className="field">
                     <span className="field-label">Durée (min)</span>
-                    <input
+                    <MinutesInput
                       className="num-input"
                       type="number"
                       inputMode="numeric"
@@ -1364,9 +1384,11 @@ export default function SessionBuilder({
                       ))}
                     </div>
                   )}
-                  <button className="add-round-btn" onClick={() => openPicker({ kind: "block", blockIndex: bi })}>
-                    + Exercice
-                  </button>
+                  {b.kind !== "OPPOSITION" && (
+                    <button className="add-round-btn" onClick={() => openPicker({ kind: "block", blockIndex: bi })}>
+                      + Exercice
+                    </button>
+                  )}
                 </div>
               )}
               </details>

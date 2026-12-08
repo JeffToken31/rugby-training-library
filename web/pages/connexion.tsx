@@ -119,7 +119,7 @@ export default function Connexion() {
         window.location.replace(transferred ? "/#preparer" : "/#seances");
         return;
       }
-      window.location.replace(destination === "equipe" ? "/club" : destination === "seances" ? "/#seances" : "/");
+      window.location.replace(destination === "parametres" ? "/club#parametres" : destination === "equipe" ? "/club" : destination === "seances" ? "/#seances" : "/");
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Opération impossible.");
       setEnCours(false);

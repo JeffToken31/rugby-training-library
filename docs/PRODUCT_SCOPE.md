@@ -24,7 +24,7 @@ Une équipe enregistrée peut lister ses joueurs (prénom + nom, un par ligne ; 
 
 ## Page « club » et préremplissage
 
-Depuis « Mon équipe », le coach retrouve d’abord les équipes de son compte et leurs groupes. « Voir toutes mes catégories » étend la vue aux autres catégories de ses équipes. Le répertoire des joueurs et les réglages visuels sont partagés au niveau du club. Les comptes ont les mêmes droits d’administration du club jusqu’à la V2.
+« Mon équipe » ouvre la rubrique « Effectifs » avec les équipes du compte, leurs groupes, les coachs et les joueurs. La rubrique « Paramètres » rassemble le logo et les couleurs du club. « Voir toutes mes catégories » étend la vue aux autres catégories de ses équipes. Le répertoire des joueurs et les réglages visuels sont partagés au niveau du club. Les comptes ont les mêmes droits d’administration du club jusqu’à la V2.
 
 « Préparer une séance » ouvre une nouvelle copie de la trame U8 pour cette équipe. Lorsque des groupes nommés existent, leurs effectifs et affectations sont repris. Sinon, les joueurs ou l’effectif déclaré sont répartis dans les groupes de la trame. Le coach proposé est le premier rattaché à l’équipe ou, à défaut, le compte connecté. Les changements effectués pendant la préparation restent dans cette séance.
 

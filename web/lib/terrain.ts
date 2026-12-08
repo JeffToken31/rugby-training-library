@@ -123,7 +123,8 @@ export function terrainDuPlan(
         coach: clean(block.coach ?? ""),
         rotations: (block.rounds ?? []).map((r, i) => ({
           titre: "Rotation " + (i + 1) + " · " + (r.work_min ?? "?") + " min" +
-            (r.transition_min ? " + " + r.transition_min + " min de transition" : ""),
+            (r.transition_min ? " + " + r.transition_min + " min de transition" : "") +
+            (r.coach ? " · Coach : " + clean(r.coach) : ""),
           affectations: r.assignments.map((s) => {
             const station = stations.get(s.station_id);
             const groupe = groups.get(s.group_id) ?? "Groupe à préciser";

@@ -5,6 +5,7 @@ export type ExerciseTarget =
   | { kind: "block"; blockIndex: number };
 
 export function assignExercise(block: SessionBlock, target: ExerciseTarget, id: string, scope: "station" | "round") {
+  if (block.kind === "OPPOSITION") return;
   if (target.kind === "block") {
     block.variant_ids ??= [];
     if (!block.variant_ids.includes(id)) block.variant_ids.push(id);
@@ -25,6 +26,7 @@ export function assignExercise(block: SessionBlock, target: ExerciseTarget, id: 
 
 export function nextRotation(last: SessionRound): SessionRound {
   const next = structuredClone(last);
+  delete next.coach;
   for (const [i, slot] of next.assignments.entries()) {
     const nextStation = last.assignments[(i + 1) % last.assignments.length];
     slot.station_id = nextStation.station_id;

@@ -253,6 +253,7 @@ export interface SessionSlot {
 }
 
 export interface SessionRound {
+  coach?: string | null;
   work_min: number;
   transition_min: number;
   assignments: SessionSlot[];

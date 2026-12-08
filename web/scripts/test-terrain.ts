@@ -13,7 +13,7 @@ export function testerTerrain() {
     groups: [{id: "g1", name: enfant, joueurs: [enfant], players: 2}, {id: "g2", players: 3}],
     blocks: [{kind: "WORKSHOPS", label: "Passes", duration_min: 10, coach: "Coach atelier", variant_ids: [],
       rounds: [1, 2].map(n => ({
-        work_min: 5, transition_min: 0,
+        work_min: 5, transition_min: 0, coach: "Coach rotation " + n,
         assignments: [
           { group_id: "g1", station_id: String(n), variant_id: "ex" },
           { group_id: "g2", station_id: String(3 - n), variant_id: null },
@@ -43,6 +43,9 @@ export function testerTerrain() {
   assert.ok(!texte.includes("12 joueurs"));
   assert.match(texte, /Effectif de séance : 5/);
   assert.match(texte, /Coach atelier/);
+  assert.match(t.blocs[0].rotations[0].titre, /Coach rotation 1$/);
+  assert.match(t.blocs[0].rotations[1].titre, /Coach rotation 2$/);
+  assert.match(texte, /Rotation 2[^\n]*Coach rotation 2/);
   assert.match(texte, /station 2 · Les portes/);
   assert.match(texte, /Regarder devant soi/);
 }
