@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-import catalogue_v2 as v2
+from corpus import catalogue_v2 as v2
 
 class MigrationTests(unittest.TestCase):
     def setUp(self):

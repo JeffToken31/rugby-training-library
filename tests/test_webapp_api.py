@@ -15,7 +15,8 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
 
-import exercise_tags as tags
+from backend import catalogue
+from corpus import exercise_tags as tags
 import webapp
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -200,7 +201,7 @@ class WebappApiTests(unittest.TestCase):
     def test_recherche_tag_inconnu_permissif(self):
         # n1 (tranché le 2026-11-22) : un tag inconnu donne 0 carte (200,
         # liste vide), pas une erreur — écart délibéré documenté dans le
-        # docstring de webapp.select_catalogue. Le validateur
+        # docstring de catalogue.select_catalogue. Le validateur
         # exercise_tags.select reste strict sur le même tag.
         code, body = call_json("/api/recherche", query="tags=skill:invented")
         self.assertEqual(code, 200)
@@ -458,7 +459,7 @@ class ConseilsApiTests(unittest.TestCase):
                 p.write_text(raw, encoding="utf-8")
             elif payload is not None:
                 p.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-            with mock.patch.object(webapp, "CUES_PATH", str(p)):
+            with mock.patch.object(catalogue, "CUES_PATH", str(p)):
                 return call_json("/api/conseils")
 
     def test_fichier_present_livre_les_enregistrements(self):

@@ -3,8 +3,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-import catalogue_v2 as v2
-import enrichments
+from corpus import catalogue_v2 as v2
+from corpus import enrichments
 
 class EnrichmentTests(unittest.TestCase):
     def setUp(self):

@@ -7,7 +7,7 @@ identifiants référencés par le brouillon.
 
 import unittest
 
-import session_plan
+from backend.domain import session_plan
 
 
 CATALOGUE = {

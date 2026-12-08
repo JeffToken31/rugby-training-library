@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import catalogue_v2 as v2
-import capture_resources as capture
+from corpus import catalogue_v2 as v2
+from corpus import capture_resources as capture
 import json
 
 class CollectionTests(unittest.TestCase):

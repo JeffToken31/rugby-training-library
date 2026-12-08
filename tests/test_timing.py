@@ -2,7 +2,7 @@ import copy
 import json
 from pathlib import Path
 import unittest
-import timing
+from corpus import timing
 ROOT=Path(__file__).resolve().parents[1]
 class TimingTests(unittest.TestCase):
     def test_totals_and_source_separation(self):

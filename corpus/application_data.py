@@ -5,8 +5,8 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
-import catalogue_v2 as v2
-import enrichments
+from . import catalogue_v2 as v2
+from . import enrichments
 
 CORE = ("objectives", "organisation", "steps", "instructions")
 LABELS = {"DOCUMENTED_CORE": "Noyau documentaire présent", "PROPOSED_OBJECTIVE": "Objectif proposé à confirmer", "REPORTED_OBSERVATION": "Observation utilisateur", "INCOMPLETE": "Description insuffisante"}
@@ -95,7 +95,7 @@ def build(db, root, config):
                 "coach_validated":False, "u8_suitability":"TO_REVIEW", "contact_level":"UNKNOWN",
                 "default_visible":state != "INCOMPLETE"},
         })
-    import fiche_preparation
+    from . import fiche_preparation
     for record in records:
         record["preparation_questions"] = fiche_preparation.preparation(record)
     counts = dict(sorted(Counter(e["quality"]["state"] for e in records).items()))
@@ -107,13 +107,13 @@ def build(db, root, config):
         "policy":{"collection":"PAUSED", "unknown_values":"NULL", "automatic_merge":False,
             "note":"Présence des rubriques ≠ exhaustivité, validation terrain ou conformité U8. Les propositions et observations restent identifiées."}}
     if config.get("tags"):
-        import exercise_tags
+        from . import exercise_tags
         exercise_tags.attach(payload, read(root / config["tags"]))
     if config.get("timings"):
-        import timing
+        from . import timing
         timing.attach(payload, read(root / config["timings"]))
     if config.get("consolidation_review"):
-        import unified_catalogue
+        from . import unified_catalogue
         unified_catalogue.attach(payload, read(root / config["consolidation_review"]))
     if config.get("session_uses"):
         uses = read(root / config["session_uses"])
@@ -157,11 +157,11 @@ def export(db, root, out, config):
         # unified_catalogue.export — donc on court-circuite dès l'export
         # d'APPLICATION.json. L'information par fiche survit dans les fiches
         # unifiées ; seule la table agrégée QUALITE est perdue.
-        import unified_catalogue
+        from . import unified_catalogue
         unified_catalogue.export(payload, out)
         return payload["summary"]
     if "tag_taxonomy" in payload:
-        import exercise_tags
+        from . import exercise_tags
         exercise_tags.export(payload, out)
         catalogue = out / "CATALOGUE.md"
         text = catalogue.read_text(encoding="utf-8")
@@ -193,9 +193,9 @@ def export(db, root, out, config):
             extra += ["", "Champs à préciser : " + (", ".join(e["quality"]["missing_fields"]) or "aucun parmi les champs suivis") + ".", ""]
             path.write_text(path.read_text(encoding="utf-8") + "\n".join(extra), encoding="utf-8")
     (out / "QUALITE_APPLICATION.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    import fiche_preparation
+    from . import fiche_preparation
     fiche_preparation.export(payload, out)
     if config.get("timings"):
-        import timing
+        from . import timing
         timing.export(payload, out)
     return payload["summary"]

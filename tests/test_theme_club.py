@@ -12,7 +12,7 @@ Isolement identique à test_auth_app.py (RTRL_APP_DB → base temporaire).
 import base64
 import unittest
 
-import app_store
+from backend.storage import app_store
 
 from test_auth_app import AuthAppTestBase, call_json, token_of
 

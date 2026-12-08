@@ -2,7 +2,7 @@ import copy
 import tempfile
 import unittest
 from pathlib import Path
-import library
+from corpus import library
 
 class LibraryTests(unittest.TestCase):
     def setUp(self):

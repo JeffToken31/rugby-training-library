@@ -17,7 +17,7 @@ import tempfile
 import unittest
 from urllib.parse import quote
 
-import app_store
+from backend.storage import app_store
 import webapp
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

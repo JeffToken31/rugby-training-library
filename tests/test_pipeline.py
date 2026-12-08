@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import catalogue_v2 as v2
-import pipeline
+from corpus import catalogue_v2 as v2
+from corpus import pipeline
 
 class PipelineTests(unittest.TestCase):
     def test_rebuild_twice_offline_preserves_enrichments(self):

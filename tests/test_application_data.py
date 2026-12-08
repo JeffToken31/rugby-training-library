@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import application_data as app
-import catalogue_v2 as v2
-import pipeline
-import session_plan
+from corpus import application_data as app
+from corpus import catalogue_v2 as v2
+from corpus import pipeline
+from backend.domain import session_plan
 
 class ApplicationTests(unittest.TestCase):
     @classmethod

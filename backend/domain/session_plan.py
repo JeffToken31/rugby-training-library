@@ -110,3 +110,61 @@ def validate(plan, catalogue):
             if eid not in records:
                 errors.append("Exercice inconnu : " + str(eid))
     return errors
+
+
+def valider_seance(plan, catalogue):
+    """Valider un brouillon de séance et retourner le détail pour l'UI.
+
+    `session_plan.validate` renvoie une liste mélangée d'erreurs bloquantes
+    (sans préfixe) et d'avertissements (préfixe « Avertissement — »). On les
+    sépare ici : les avertissements sont informatifs (dépassement du créneau,
+    total partiel) et n'empêchent pas la séance ; les erreurs bloquantes
+    l'empêchent. On ajoute la minutage dérivée (marge, opposition).
+    """
+    try:
+        erreurs = validate(plan, catalogue)
+    except PlanMalforme:
+        raise
+    except (KeyError, TypeError, AttributeError) as exc:
+        # Filet M1 : un champ manquant/inattendu côté brouillon est une erreur
+        # utilisateur → 400 lisible (« Plan malformé »), jamais 500.
+        raise PlanMalforme(str(exc))
+    bloquantes = [m for m in erreurs if not m.startswith("Avertissement")]
+    avertissements = [m for m in erreurs if m.startswith("Avertissement")]
+    return {
+        "valide": not bloquantes,
+        "erreurs": bloquantes,
+        "avertissements": avertissements,
+        "minutage": minutage_derivee(plan),
+    }
+
+
+def minutage_derivee(plan):
+    """Minutage dérivée pour l'affichage, jamais stockée.
+
+    - `creneau_min` : la fenêtre totale (90 min).
+    - `planifie_min` : somme des durées de blocs connues.
+    - `marge_min` : créneau − planifié (peut être négative → dépassement).
+    - `opposition_min` : somme des blocs d'opposition (Jeu inclus, la
+      trame compte « opposition » comme tout bloc de Jeu/Atelier en
+      condition d'opposition).
+    """
+    blocks = plan.get("blocks", [])
+    # m1 : durées normalisées par session_plan.entier (flottants entiers →
+    # entier strict), identiques au miroir front (Number.isInteger) — l'ancien
+    # code comptait 7.0 dans opposition mais pas dans planifie (incohérence).
+    durees = [entier(b.get("duration_min")) for b in blocks]
+    planifie = sum(d for d in durees if d is not None)
+    creneau = entier(plan.get("creneau_min")) or 0
+    opposition = sum(
+        entier(b.get("duration_min")) or 0
+        for b in blocks
+        if b.get("kind") in ("OPPOSITION", "JEU")
+    )
+    return {
+        "creneau_min": creneau,
+        "planifie_min": planifie,
+        "marge_min": creneau - planifie,
+        "opposition_min": opposition,
+        "partiel": any(d is None for d in durees),
+    }

@@ -1,7 +1,7 @@
 import json
 import unittest
 from pathlib import Path
-import exercise_tags
+from corpus import exercise_tags
 ROOT=Path(__file__).resolve().parents[1]
 class WarmupTests(unittest.TestCase):
     def test_sourced_usage_and_complete_descriptions(self):

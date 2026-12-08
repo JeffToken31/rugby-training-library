@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
-ROOT=Path(__file__).resolve().parent
+from . import ROOT
 AGENT="RugbyTrainingLibrary/0.2"
 SEEDS=[
  "https://www.rugbycoaching.tv/plans/expert/Under7s",

@@ -33,7 +33,7 @@ import os
 import tempfile
 import unittest
 
-import app_store
+from backend.storage import app_store
 import webapp
 
 COOKIE = app_store.COOKIE_NAME

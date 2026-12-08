@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import catalogue_v2 as v2
-import pipeline
+from corpus import catalogue_v2 as v2
+from corpus import pipeline
 
 STUBS=("CATEGORIES.md","DUREES.md","AMELIORATIONS_FICHES.md","COMPARAISONS.md","QUALITE_APPLICATION.md","INDEX.md","FICHES_DETAILLEES.md")
 
@@ -17,8 +17,8 @@ class M2UnifiedTests(unittest.TestCase):
             db=v2.connect(Path(tmp)/"db.sqlite")
             manifest=json.loads((v2.ROOT/"data/manifest.json").read_text())
             with patch.object(pipeline.captures,"fetch",side_effect=AssertionError("Réseau inattendu")),\
-                 patch("fiche_preparation.export",side_effect=AssertionError("Chirurgie inattendue")),\
-                 patch("timing.export",side_effect=AssertionError("Chirurgie inattendue")):
+                 patch("corpus.fiche_preparation.export",side_effect=AssertionError("Chirurgie inattendue")),\
+                 patch("corpus.timing.export",side_effect=AssertionError("Chirurgie inattendue")):
                 pipeline.run(db,manifest,v2.ROOT,Path(tmp)/"exports")
             out=Path(tmp)/"exports"
             catalogue=(out/"CATALOGUE.md").read_text(encoding="utf-8")

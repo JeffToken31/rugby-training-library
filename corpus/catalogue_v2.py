@@ -5,10 +5,10 @@ import json
 import re
 import sqlite3
 from pathlib import Path
-import library
-import enrichments
+from . import library
+from . import enrichments
 
-ROOT=Path(__file__).resolve().parent
+from . import ROOT
 def dump(x):
     return json.dumps(x,ensure_ascii=False,sort_keys=True)
 def connect(path):
@@ -155,7 +155,7 @@ def export(db,out,unified=False):
         for e in selected:
             selection.append("- ["+e["title"]+"](fiches/"+e["id"]+".md) — "+e["theme"]+" ; "+e["source"].get("publisher", "Organisme non renseigné"))
         (out/"FICHES_DETAILLEES.md").write_text("\n".join(selection)+"\n",encoding="utf-8")
-        import comparisons
+        from . import comparisons
         comparisons.export(db,out,result)
     return len(result)
 def main():

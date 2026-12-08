@@ -3,8 +3,8 @@ import itertools
 import json
 import re
 from pathlib import Path
-import timing
-from fiche_preparation import LABELS
+from . import timing
+from .fiche_preparation import LABELS
 
 ORIGINS={"SOURCE":"source", "AI_INFERRED":"proposition IA", "USER_REPORTED":"observation utilisateur", "LEGACY_UNREVIEWED":"historique non réexaminé"}
 STATES={"NOT_EXTRACTED":"non extrait", "NOT_STATED":"non indiqué dans le passage examiné", "BLOCKED":"accès bloqué", "CONFLICTING":"contradiction à résoudre"}

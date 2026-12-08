@@ -36,8 +36,8 @@ import os
 import tempfile
 import unittest
 
-import app_store
-import session_plan
+from backend.storage import app_store
+from backend.domain import session_plan
 import webapp
 
 COOKIE = app_store.COOKIE_NAME
@@ -557,7 +557,7 @@ class ReplayPlanCoachTests(CoachsTestBase):
         erreurs = session_plan.validate(plan, self._catalogue())
         bloquantes = [m for m in erreurs if not m.startswith("Avertissement")]
         avertissements = [m for m in erreurs if m.startswith("Avertissement")]
-        return bloquantes, avertissements, webapp.minutage_derivee(plan)
+        return bloquantes, avertissements, session_plan.minutage_derivee(plan)
 
     def test_replay_avec_coachs_inchange(self):
         plan_base = self._plan()

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 from urllib.robotparser import RobotFileParser
-import catalogue_v2 as v2
+from . import catalogue_v2 as v2
 
 AGENT="RugbyTrainingLibrary/0.3"
 LIMIT=5*1024*1024

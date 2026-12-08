@@ -2,7 +2,7 @@ import copy
 import json
 import unittest
 from pathlib import Path
-import exercise_tags as tags
+from corpus import exercise_tags as tags
 
 ROOT = Path(__file__).resolve().parents[1]
 
