@@ -1,5 +1,13 @@
 # Décisions produit
 
+## 2026-12-08 — Retouche PDF après recette éducateur
+
+**Qui encadre quel groupe.** La fiche PDF et son aperçu emploient, pour chaque opposition et chaque rotation, le **nom enregistré du groupe**, résolu par identifiant — le même libellé qu'à l'encart des effectifs. Repli « Groupe A/B » pour les anciennes séances sans nom, « Groupe à préciser » pour une référence introuvable. Les deux variantes du club sont présentées sous leur **titre court** (« 1+1 contre 1 », « Plaquage 1 contre 1 ») ; le détail qui suit le tiret reste dans la séance et les autres intitulés personnalisés — tiret compris — sont préservés. La vue terrain, le modèle JSON réutilisable et les autres vues gardent leurs règles.
+
+**Typographie, page unique conservée.** Titre principal et chiffres du minutage réduits ; taille de lecture commune (13 px) aux lignes groupe, atelier et coach, les sections se distinguant par la graisse et l'espacement. La page A4 unique, le logo, les couleurs du club et les prénoms des encarts sont conservés.
+
+**Partage condensé.** Le PDF fait foi : le texte de partage se limite à deux lignes — la séance identifiée (titre, précédé de l'équipe seulement si renseignée et distincte du titre) et « Le déroulé est dans la fiche PDF. » — sans date, heure, effectif, noms d'enfants ou de coachs, blocs, rotations, consignes ni signature. Les champs libres passent par l'anonymisation existante (prénoms des enfants en « joueur »). Même légende pour le partage natif et le texte WhatsApp ; « PDF ci-joint » est évité, certains téléphones téléchargeant le PDF à joindre à la main.
+
 ## 2026-12-08 — Fiche PDF de séance : prénoms des groupes, une page A4
 
 **Évolution ciblée (cadrage « fiche terrain sur une page », lot 1).** La fiche PDF de terrain — aperçu et fichier partagé, même moteur de rendu — mentionne désormais les prénoms des groupes de la séance enregistrée, avec les exercices, durées, relais de coachs et accueil. Le club saisit des prénoms seuls ; la chaîne est imprimée telle quelle, sans coupure au premier espace ni déduction de prénom. Le RGPD formel (consentement, conservation, suppression) reste renvoyé en V2.
