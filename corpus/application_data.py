@@ -22,7 +22,11 @@ def unique(rows, key):
         result[row[key]] = row
     return result
 
-def build(db, root, config):
+def _load_inputs(db, root, config):
+    """Charge et valide les entrées versionnées : audit (familles,
+    classements, rapprochements), compléments éditoriaux (propositions,
+    overrides), observations, repères coach, et items du catalogue. Lève
+    ValueError si un complément est hors corpus ou incohérent."""
     root = Path(root)
     audit = read(root / config["classification"])
     families = unique(audit["families"], "id")
@@ -43,69 +47,73 @@ def build(db, root, config):
     cues = unique(read(root / config["coach_cues"])["records"], "variant_id") if config.get("coach_cues") else {}
     if set(cues) - ids or any(c["origin"] != "AI_INFERRED" for c in cues.values()):
         raise ValueError("Repères pédagogiques invalides")
-    records = []
-    for e in items:
-        eid = e["id"]
-        classification = copy.deepcopy(assignments[eid])
-        if eid in overrides:
-            change = overrides[eid]
-            if eid not in observations or change["basis_observation_id"] != observations[eid]["id"]:
-                raise ValueError("Reclassement sans observation correspondante")
-            classification["previous_family_id"] = classification["family_id"]
-            classification.update(change)
-        if classification["family_id"] not in families:
-            raise ValueError("Famille inconnue : " + eid)
-        fields = copy.deepcopy(e["field_coverage"])
-        for name in enrichments.FIELDS:
-            field = fields[name]
-            field.setdefault("value", e.get(name) if field["state"] == "PRESENT" else None)
-            if field["state"] == "PRESENT" and field["value"] in (None, "", []):
-                raise ValueError("Champ présent vide : " + eid + "/" + name)
-        source_fields = copy.deepcopy(fields)
-        if eid in proposals:
-            p = proposals[eid]
-            if fields["objectives"]["state"] == "PRESENT" or p["origin"] != "AI_INFERRED":
-                raise ValueError("Proposition écrasant un objectif : " + eid)
-            fields["objectives"] = {"state":"PRESENT", "value":p["value"], "origin":"AI_INFERRED", "provenance":p}
-        observation = observations.get(eid)
-        if observation:
-            if observation["evidence_type"] != "USER_REPORTED_VIDEO_OBSERVATION":
-                raise ValueError("Type d’observation inconnu")
-            for field, key in (("organisation", "organisation"), ("steps", "steps"), ("instructions", "instructions_reported")):
-                if fields[field]["state"] == "PRESENT":
-                    raise ValueError("Observation en conflit : " + eid + "/" + field)
-                fields[field] = {"state":"PRESENT", "value":observation[key], "origin":"USER_REPORTED", "provenance":{"observation_id":observation["id"], "reported_on":observation["reported_on"], "video_url":observation["video_url"]}}
-        missing = [f for f in CORE if fields[f]["state"] != "PRESENT"]
-        state = "INCOMPLETE" if missing else "REPORTED_OBSERVATION" if observation else "PROPOSED_OBJECTIVE" if fields["objectives"].get("origin") == "AI_INFERRED" else "DOCUMENTED_CORE"
-        related = [r for r in relations if eid in (r["left_id"], r["right_id"])]
-        reviewed = [r for r in reviews if eid in (r["left_id"], r["right_id"])]
-        records.append({
-            "id":eid, "title":e["title"], "original_title":e.get("original_title"), "summary":e.get("summary"),
-            "theme":e.get("theme"), "classification":classification,
-            "age_source":e.get("age_source"), "u8_adaptation":e.get("adaptation_u8"),
-            "u8_proposed_settings":e.get("u8_plan"), "participants_scope":e.get("participants_scope"),
-            "fields":fields, "documentary_fields":source_fields, "source":e["source"],
-            "locator":e["locator"], "references":e.get("references", []), "history":e.get("enrichment_history", []),
-            "observation":observation, "coach_cues":cues.get(eid),
-            "source_conflicts":e.get("source_conflicts", []), "bout_seconds":e.get("bout_seconds"),
-            "related_candidates":related, "comparison_reviews":reviewed,
-            "quality":{"state":state, "missing_core":missing,
-                "missing_fields":[f for f in enrichments.FIELDS if fields[f]["state"] != "PRESENT"],
-                "core_origins":{f:fields[f].get("origin") for f in CORE},
-                "coach_validated":False, "u8_suitability":"TO_REVIEW", "contact_level":"UNKNOWN",
-                "default_visible":state != "INCOMPLETE"},
-        })
-    from . import fiche_preparation
-    for record in records:
-        record["preparation_questions"] = fiche_preparation.preparation(record)
-    counts = dict(sorted(Counter(e["quality"]["state"] for e in records).items()))
-    payload = {"schema_version":1, "core_fields":list(CORE), "field_names":list(enrichments.FIELDS),
-        "families":list(families.values()), "exercises":records,
-        "canonical_game_groups":audit.get("canonical_game_groups", []),
-        "source_supplements":[read(root / path) for path in config.get("source_supplements", [])],
-        "summary":{"records":len(records), "families":len(families), "readiness":counts, "unique_exercises":None},
-        "policy":{"collection":"PAUSED", "unknown_values":"NULL", "automatic_merge":False,
-            "note":"Présence des rubriques ≠ exhaustivité, validation terrain ou conformité U8. Les propositions et observations restent identifiées."}}
+    return {
+        "audit": audit, "families": families, "assignments": assignments,
+        "proposals": proposals, "overrides": overrides, "observations": observations,
+        "items": items, "ids": ids, "relations": relations, "reviews": reviews, "cues": cues,
+    }
+
+def _build_record(e, inputs):
+    """Construit la fiche de lecture d'un item : classification (avec
+    overrides), champs et provenance, proposition d'objectif, observation
+    rapportée, état de qualité et rapprochements. Lève ValueError si la
+    fiche est incohérente."""
+    eid = e["id"]
+    classification = copy.deepcopy(inputs["assignments"][eid])
+    if eid in inputs["overrides"]:
+        change = inputs["overrides"][eid]
+        if eid not in inputs["observations"] or change["basis_observation_id"] != inputs["observations"][eid]["id"]:
+            raise ValueError("Reclassement sans observation correspondante")
+        classification["previous_family_id"] = classification["family_id"]
+        classification.update(change)
+    if classification["family_id"] not in inputs["families"]:
+        raise ValueError("Famille inconnue : " + eid)
+    fields = copy.deepcopy(e["field_coverage"])
+    for name in enrichments.FIELDS:
+        field = fields[name]
+        field.setdefault("value", e.get(name) if field["state"] == "PRESENT" else None)
+        if field["state"] == "PRESENT" and field["value"] in (None, "", []):
+            raise ValueError("Champ présent vide : " + eid + "/" + name)
+    source_fields = copy.deepcopy(fields)
+    if eid in inputs["proposals"]:
+        p = inputs["proposals"][eid]
+        if fields["objectives"]["state"] == "PRESENT" or p["origin"] != "AI_INFERRED":
+            raise ValueError("Proposition écrasant un objectif : " + eid)
+        fields["objectives"] = {"state":"PRESENT", "value":p["value"], "origin":"AI_INFERRED", "provenance":p}
+    observation = inputs["observations"].get(eid)
+    if observation:
+        if observation["evidence_type"] != "USER_REPORTED_VIDEO_OBSERVATION":
+            raise ValueError("Type d’observation inconnu")
+        for field, key in (("organisation", "organisation"), ("steps", "steps"), ("instructions", "instructions_reported")):
+            if fields[field]["state"] == "PRESENT":
+                raise ValueError("Observation en conflit : " + eid + "/" + field)
+            fields[field] = {"state":"PRESENT", "value":observation[key], "origin":"USER_REPORTED", "provenance":{"observation_id":observation["id"], "reported_on":observation["reported_on"], "video_url":observation["video_url"]}}
+    missing = [f for f in CORE if fields[f]["state"] != "PRESENT"]
+    state = "INCOMPLETE" if missing else "REPORTED_OBSERVATION" if observation else "PROPOSED_OBJECTIVE" if fields["objectives"].get("origin") == "AI_INFERRED" else "DOCUMENTED_CORE"
+    related = [r for r in inputs["relations"] if eid in (r["left_id"], r["right_id"])]
+    reviewed = [r for r in inputs["reviews"] if eid in (r["left_id"], r["right_id"])]
+    return {
+        "id":eid, "title":e["title"], "original_title":e.get("original_title"), "summary":e.get("summary"),
+        "theme":e.get("theme"), "classification":classification,
+        "age_source":e.get("age_source"), "u8_adaptation":e.get("adaptation_u8"),
+        "u8_proposed_settings":e.get("u8_plan"), "participants_scope":e.get("participants_scope"),
+        "fields":fields, "documentary_fields":source_fields, "source":e["source"],
+        "locator":e["locator"], "references":e.get("references", []), "history":e.get("enrichment_history", []),
+        "observation":observation, "coach_cues":inputs["cues"].get(eid),
+        "source_conflicts":e.get("source_conflicts", []), "bout_seconds":e.get("bout_seconds"),
+        "related_candidates":related, "comparison_reviews":reviewed,
+        "quality":{"state":state, "missing_core":missing,
+            "missing_fields":[f for f in enrichments.FIELDS if fields[f]["state"] != "PRESENT"],
+            "core_origins":{f:fields[f].get("origin") for f in CORE},
+            "coach_validated":False, "u8_suitability":"TO_REVIEW", "contact_level":"UNKNOWN",
+            "default_visible":state != "INCOMPLETE"},
+    }
+
+def _attach_supplements(payload, root, config, ids, records):
+    """Ajoute au payload les compléments optionnels du manifeste (tags,
+    minutages, consolidation, usages de séance, liens média), en validant
+    chacun contre le corpus. Pour session_uses, rattache usages et repères
+    à chaque fiche de `records` (mutation en place)."""
     if config.get("tags"):
         from . import exercise_tags
         exercise_tags.attach(payload, read(root / config["tags"]))
@@ -117,12 +125,12 @@ def build(db, root, config):
         unified_catalogue.attach(payload, read(root / config["consolidation_review"]))
     if config.get("session_uses"):
         uses = read(root / config["session_uses"])
-        assignments = unique(uses["records"], "variant_id")
-        if set(assignments) - {e["id"] for e in records}:
+        uses_by_variant = unique(uses["records"], "variant_id")
+        if set(uses_by_variant) - {e["id"] for e in records}:
             raise ValueError("Usage de séance hors corpus")
         for e in records:
-            e["session_uses"] = assignments.get(e["id"], {}).get("uses", [])
-            e["warmup_usage"] = assignments.get(e["id"])
+            e["session_uses"] = uses_by_variant.get(e["id"], {}).get("uses", [])
+            e["warmup_usage"] = uses_by_variant.get(e["id"])
         payload["warmup_collection"] = uses
         payload["policy"]["collection"] = "TARGETED_WARMUPS"
     if config.get("media_links"):
@@ -142,6 +150,25 @@ def build(db, root, config):
                 if link["is_variant"] and not link["variant_note"]:
                     raise ValueError("Variante sans note explicative : " + link["variant_id"])
         payload["media_links"] = links
+
+def build(db, root, config):
+    """Assemble la vue de lecture v1 : entrées validées, fiches, questions
+    de préparation, puis compléments optionnels et empreinte de contenu."""
+    root = Path(root)
+    inputs = _load_inputs(db, root, config)
+    records = [_build_record(e, inputs) for e in inputs["items"]]
+    from . import fiche_preparation
+    for record in records:
+        record["preparation_questions"] = fiche_preparation.preparation(record)
+    counts = dict(sorted(Counter(e["quality"]["state"] for e in records).items()))
+    payload = {"schema_version":1, "core_fields":list(CORE), "field_names":list(enrichments.FIELDS),
+        "families":list(inputs["families"].values()), "exercises":records,
+        "canonical_game_groups":inputs["audit"].get("canonical_game_groups", []),
+        "source_supplements":[read(root / path) for path in config.get("source_supplements", [])],
+        "summary":{"records":len(records), "families":len(inputs["families"]), "readiness":counts, "unique_exercises":None},
+        "policy":{"collection":"PAUSED", "unknown_values":"NULL", "automatic_merge":False,
+            "note":"Présence des rubriques ≠ exhaustivité, validation terrain ou conformité U8. Les propositions et observations restent identifiées."}}
+    _attach_supplements(payload, root, config, inputs["ids"], records)
     payload["content_sha256"] = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return payload
 
