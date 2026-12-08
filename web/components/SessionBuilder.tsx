@@ -1328,24 +1328,35 @@ export default function SessionBuilder({
                         </label>
                       </div>
                       {r.assignments.map((s, si) => (
-                        <button
-                          className="slot-row"
-                          key={si}
-                          onClick={() =>
-                            openPicker({ kind: "slot", blockIndex: bi, roundIndex: ri, slotIndex: si })
-                          }
-                        >
-                          <span className="slot-who">
-                            {groupLabel(s.group_id)} → {s.station_id}
-                          </span>
-                          <span className="slot-exercise">
-                            {s.variant_id
-                              ? cardById[s.variant_id]?.title ?? s.variant_id
-                              : s.titre
-                                ? s.titre
-                                : "Choisir un exercice…"}
-                          </span>
-                        </button>
+                        <div className="slot-row" key={si}>
+                          <button
+                            className="slot-pick"
+                            onClick={() =>
+                              openPicker({ kind: "slot", blockIndex: bi, roundIndex: ri, slotIndex: si })
+                            }
+                          >
+                            <span className="slot-who">
+                              {groupLabel(s.group_id)} → {s.station_id}
+                            </span>
+                            <span className="slot-exercise">
+                              {s.variant_id
+                                ? cardById[s.variant_id]?.title ?? s.variant_id
+                                : s.titre
+                                  ? s.titre
+                                  : "Choisir un exercice…"}
+                            </span>
+                          </button>
+                          {(moi || s.coach) && (
+                            <CoachSelect
+                              label={`Coach — ${groupLabel(s.group_id)}, station ${s.station_id}`}
+                              value={s.coach}
+                              coaches={coachRefs}
+                              onChange={name => updatePlan(d => {
+                                d.blocks[bi].rounds![ri].assignments[si].coach = name;
+                              })}
+                            />
+                          )}
+                        </div>
                       ))}
                     </div>
                   ))}

@@ -1208,18 +1208,30 @@ input {
   cursor: pointer;
 }
 
-/* Affectation simultanée : un tap réattribue l'exercice du slot. */
+/* Affectation simultanée : un tap réattribue l'exercice du slot ; le coach se
+   règle sur la même ligne (parcours 2). La ligne est un conteneur, le tap
+   exercice est le bouton interne .slot-pick. */
 .slot-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   width: 100%;
-  min-height: 44px;
   margin-top: 8px;
   padding: 8px 12px;
   border: 1px dashed var(--line);
   border-radius: var(--radius);
   background: var(--bg);
+}
+
+.slot-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   text-align: left;
   cursor: pointer;
 }
