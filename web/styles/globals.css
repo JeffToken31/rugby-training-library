@@ -1700,7 +1700,7 @@ input {
   cursor: pointer;
 }
 
-.compte-ligne-actions button.danger {
+.compte-ligne button.danger {
   color: var(--badge-red-t);
   border-color: var(--badge-red-t);
 }
@@ -1944,20 +1944,20 @@ input {
   border-left: 3px solid var(--pdf-primary); border-radius: 4px;
   font-size: 13px; color: #16181d;
 }
-.pdf-block { margin-top: 10px; border-top: 2px solid var(--pdf-primary); padding-top: 6px; }
+.pdf-block { margin-top: 8px; border-top: 2px solid var(--pdf-primary); padding-top: 5px; }
 .pdf-block-head {
-  font-size: 13px; margin: 0 0 4px; font-weight: 700; color: var(--pdf-primary);
+  font-size: 13px; margin: 0 0 2px; font-weight: 700; color: var(--pdf-primary);
   text-transform: uppercase; letter-spacing: 0.3px;
 }
 .pdf-charge { margin: 2px 0; font-size: 13px; color: #3f4a5a; }
 .pdf-consigne { margin: 2px 0; font-size: 12px; color: #3f4a5a; }
 .pdf-terrain {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
-  margin: 3px 0; font-size: 13px;
+  margin: 2px 0; font-size: 13px;
 }
 .pdf-terrain-groupe { font-weight: 700; color: #16181d; }
-.pdf-terrain-relays { color: #3f4a5a; }
-.pdf-rotations { font-size: 12px; color: #5c6675; margin: 4px 0 2px; font-weight: 700; }
+.pdf-terrain-relays { color: #16181d; }
+.pdf-rotations { font-size: 12px; color: #5c6675; margin: 2px 0 1px; font-weight: 700; }
 .pdf-affectation { margin: 1px 0; font-size: 13px; color: #16181d; }
 .pdf-foot {
   margin-top: 12px; font-size: 10px; color: #5c6675;
@@ -2360,6 +2360,32 @@ input {
   border-bottom: 3px solid transparent;
 }
 .workspace-nav [aria-current] { border-color: var(--accent); color: var(--ink); }
+
+/* ---- Lot 1 (confort mobile U8) : répartir les teintes du club -----------
+   La couleur du club se lit en teintes pâles : nav active, repères de section,
+   résumé du bloc ouvert, sélections. L'aplat plein reste réservé à l'action
+   prioritaire d'une zone ; les zones de lecture restent calmes. */
+.workspace-nav [aria-current] { background: var(--accent-soft); }
+.seance-head h2,
+.seance-blocks h2,
+.seance-notes h2,
+.seance-check h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.seance-head h2::before,
+.seance-blocks h2::before,
+.seance-notes h2::before,
+.seance-check h2::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 1.05em;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.seance-blocks details[open] > summary { color: var(--accent); }
 .catalogue-tools { margin-bottom: 14px; }
 .sessions-heading { justify-content: space-between; flex-wrap: wrap; }
 .my-sessions h2, .session-item h4 { margin: 0; }
@@ -2371,6 +2397,146 @@ input {
 .session-item small, .bottom-cta small { color: var(--ink-2); }
 .bottom-cta small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .session-actions { flex-wrap: wrap; margin-top: 10px; }
+.session-actions button.danger { color: var(--badge-red-t); border-color: var(--badge-red-t); }
+
+/* ============================================================
+   Raffinement visuel « confort mobile » (carte blanche) —
+   surfaces douces, hiérarchie lisible des boutons, retours au
+   toucher et transitions sobres. Additif : ces règles suivent
+   les précédentes et affinent l'apparence sans changer le
+   parcours, les calculs ni les données.
+   ============================================================ */
+:root {
+  --shadow-sm: 0 1px 2px rgba(16, 18, 22, 0.05), 0 1px 3px rgba(16, 18, 22, 0.07);
+  --shadow-md: 0 2px 6px rgba(16, 18, 22, 0.07), 0 8px 20px rgba(16, 18, 22, 0.06);
+  --radius-lg: 16px;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+[data-theme="dark"] {
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+/* Surfaces : cartes et sections légèrement soulevées. */
+.card,
+.session-item,
+.block,
+.seance-head,
+.seance-blocks,
+.seance-notes,
+.seance-check,
+.seance-save,
+.connexion-card,
+.club-header-card {
+  box-shadow: var(--shadow-sm);
+}
+.card {
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease), transform 140ms var(--ease);
+}
+.card:hover { box-shadow: var(--shadow-md); }
+@media (hover: hover) {
+  .card:hover { transform: translateY(-1px); }
+}
+.card:active { transform: translateY(0); }
+
+/* Boutons prioritaires : aplat plein, ombre douce, retour au toucher. */
+.primary-action,
+.apply-btn,
+.bottom-cta button,
+.connexion-submit {
+  box-shadow: var(--shadow-sm);
+  transition: filter 140ms var(--ease), transform 100ms var(--ease), box-shadow 140ms var(--ease);
+}
+.primary-action:hover,
+.apply-btn:hover,
+.bottom-cta button:hover,
+.connexion-submit:hover { filter: brightness(1.06); }
+.primary-action:active,
+.apply-btn:active,
+.bottom-cta button:active,
+.connexion-submit:active { transform: translateY(1px); box-shadow: none; }
+
+/* Boutons secondaires : discret mais vivant au toucher. */
+.session-actions button,
+.filters-btn,
+.load-more-btn,
+.reset-btn,
+.compte-logout,
+.compte-link,
+.tag-suggestion,
+.return-editor button,
+.match-btn,
+.add-round-btn {
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease),
+    color 140ms var(--ease), transform 100ms var(--ease);
+}
+.session-actions button:active,
+.filters-btn:active,
+.load-more-btn:active,
+.reset-btn:active,
+.compte-logout:active,
+.tag-suggestion:active,
+.match-btn:active { transform: scale(0.98); }
+
+/* Suppression : teinte rouge pâle, lisible et distincte. */
+.session-actions button.danger,
+.compte-ligne button.danger { background: var(--badge-red-b); }
+.session-actions button.danger:hover,
+.compte-ligne button.danger:hover { filter: brightness(0.98); }
+
+/* Navigation : rubrique active franche (teinte + soulignement + graisse). */
+.workspace-nav a {
+  transition: color 140ms var(--ease), background-color 140ms var(--ease), border-color 140ms var(--ease);
+}
+.workspace-nav [aria-current] { font-weight: 700; }
+
+/* Champs : anneau de focus doux dans la couleur du club. */
+.search-input:focus,
+.text-input:focus,
+.num-input:focus,
+.select-input:focus,
+.connexion-field input:focus,
+.connexion-field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* Blocs repliables : chevron moderne + ouverture lisible. */
+.seance-blocks > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 600;
+  list-style: none;
+  border-radius: var(--radius);
+  padding: 4px 6px;
+  margin: -4px -6px;
+  transition: color 140ms var(--ease), background-color 140ms var(--ease);
+}
+.seance-blocks > details > summary::-webkit-details-marker { display: none; }
+.seance-blocks > details > summary::before {
+  content: "›";
+  flex: none;
+  color: var(--accent);
+  font-weight: 700;
+  transition: transform 140ms var(--ease);
+}
+.seance-blocks > details[open] > summary::before { transform: rotate(90deg); }
+.seance-blocks > details[open] > summary { background: var(--accent-soft); }
+
+/* Mouvement sobre si l'utilisateur le demande. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Listes de compte (builder « Mes propositions ») : le titre prend sa ligne
+   et les actions passent dessous — évite l'étranglement du titre et le
+   débordement du bouton de suppression à 320 px. */
+.compte-ligne { flex-wrap: wrap; }
+.compte-ligne > .compte-ligne-titre { flex: 1 1 100%; }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;

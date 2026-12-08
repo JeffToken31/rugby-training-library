@@ -85,9 +85,11 @@ export function appliquerThemeClub(theme: ClubTheme | null): void {
   style.setProperty("--accent", primary);
   style.setProperty("--focus", primary);
   style.setProperty("--accent-ink", enrePour(primary));
+  // Lot 1 (confort mobile) : une secondaire vive doit donner un fond pâle (clair)
+  // ou atténué (sombre) — on dérive toujours la teinte, jamais l'aplat brut.
   style.setProperty(
     "--accent-soft",
-    theme.couleurs.secondary ?? douxPour(primary, sombre)
+    douxPour(theme.couleurs.secondary ?? primary, sombre)
   );
   if (theme.couleurs.accent) {
     style.setProperty("--club-accent", theme.couleurs.accent);

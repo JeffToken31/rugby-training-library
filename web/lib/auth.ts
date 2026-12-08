@@ -192,6 +192,18 @@ export async function chargerProposition(id: number): Promise<Proposition> {
   return (await res.json()) as Proposition;
 }
 
+/** Supprime une proposition du compte (lot confort mobile 3). Le serveur
+ * cible l'identifiant ET le compte authentifié : 404 si absente ou si elle
+ * appartient à un autre compte (C1). Les variantes et copies restent
+ * indépendantes de cette suppression. */
+export async function supprimerProposition(id: number): Promise<void> {
+  const res = await fetch(`/api/propositions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    cache: "no-store",
+  });
+  if (!res.ok) await erreurDe(res, "Suppression impossible");
+}
+
 // ------------------------------------------------------------ lot équipes
 // Tranché 2026-11-22 : « coachs disponibles » = tous les comptes
 // enregistrés ; v1.1 (2026-11-24) : + coachs sans compte ajoutés par nom.

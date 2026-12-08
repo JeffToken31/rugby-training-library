@@ -123,3 +123,14 @@ class DraftStoreMixin:
             "minutage": json.loads(row[6]),
             "saved_at": row[7],
         }
+
+    def delete_proposal(self, account_id: int, proposal_id: int) -> bool:
+        """Suppression individuelle d'une proposition (lot confort mobile 3) ;
+        strictement limitée au compte appelant (C1) — une variante ou la copie
+        d'un autre compte n'est jamais touchée."""
+        cur = self.conn.execute(
+            "DELETE FROM propositions WHERE compte_id = ? AND id = ?",
+            (account_id, proposal_id),
+        )
+        self.conn.commit()
+        return cur.rowcount > 0

@@ -24,6 +24,7 @@ import {
   listerPropositions,
   sauvegarderBrouillon,
   supprimerBrouillon,
+  supprimerProposition,
 } from "../lib/auth";
 import type {
   BrouillonRef,
@@ -1699,6 +1700,19 @@ export default function SessionBuilder({
                       }
                     }}>Utiliser comme base</button>
                     <ProposalPdf moi={moi} proposition={p} disabled={compteBusy}/>
+                    <button className="danger" disabled={compteBusy} onClick={async () => {
+                      if (!window.confirm(`Supprimer la proposition n°${p.id} « ${p.titre} » ? Les copies et variantes déjà créées restent indépendantes.`)) return;
+                      setCompteBusy(true);
+                      try {
+                        await supprimerProposition(p.id);
+                        setPropositions(list => list.filter(x => x.id !== p.id));
+                        setCompteMsg("Proposition n°" + p.id + " supprimée.");
+                      } catch (e) {
+                        setCompteMsg(e instanceof Error ? e.message : "Suppression impossible.");
+                      } finally {
+                        setCompteBusy(false);
+                      }
+                    }}>Supprimer</button>
                   </div>
                 ))}
               </div>

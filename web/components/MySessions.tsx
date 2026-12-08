@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   chargerBrouillon, chargerProposition, listerBrouillons, listerPropositions,
+  supprimerBrouillon, supprimerProposition,
   type BrouillonRef, type Moi, type PropositionRef,
 } from "../lib/auth";
-import { duplicateSession, listDrafts, loadDraft, newSession, parseImport, recoverLegacyDraft } from "../lib/draft";
+import { clearDraft, duplicateSession, listDrafts, loadDraft, newSession, parseImport, recoverLegacyDraft } from "../lib/draft";
 import { modelePartage } from "../lib/terrain";
 import { download } from "../lib/share";
 import ProposalPdf from "./ProposalPdf";
@@ -20,7 +21,8 @@ function savedTime(value: string) {
 }
 
 export default function MySessions({ moi, onOpen, onTerrain }: Props) {
-  const [local] = useState(() => listDrafts(moi?.login ?? null));
+  const [local, setLocal] = useState(() => listDrafts(moi?.login ?? null));
+  const [showAll, setShowAll] = useState(false);
   const [drafts, setDrafts] = useState<BrouillonRef[]>([]);
   const [proposals, setProposals] = useState<PropositionRef[]>([]);
   const [loading, setLoading] = useState(Boolean(moi));
@@ -65,6 +67,43 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
     onOpen(plan, true);
   }
 
+  // Lot confort mobile 3 : suppression individuelle, confirmée par le titre
+  // (et le numéro pour une proposition). En cas d'échec réseau l'élément
+  // reste visible et l'action demeure réessayable.
+  function removeLocal(id: string) {
+    if (!window.confirm("Supprimer cette copie de ce téléphone ? Une version enregistrée sur le compte n'est pas touchée.")) return;
+    clearDraft(moi?.login ?? null, id);
+    setLocal(listDrafts(moi?.login ?? null));
+  }
+
+  async function removeAccountDraft(ref: BrouillonRef) {
+    if (!window.confirm(`Supprimer le brouillon « ${ref.titre} » du compte ?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await supprimerBrouillon(ref.id);
+      if (active.current) setDrafts(d => d.filter(x => x.id !== ref.id));
+    } catch (e) {
+      if (active.current) setError(e instanceof Error ? e.message : "Suppression impossible.");
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  }
+
+  async function removeProposal(ref: PropositionRef) {
+    if (!window.confirm(`Supprimer la proposition n°${ref.id} « ${ref.titre} » ? Les copies et variantes déjà créées restent indépendantes.`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await supprimerProposition(ref.id);
+      if (active.current) setProposals(p => p.filter(x => x.id !== ref.id));
+    } catch (e) {
+      if (active.current) setError(e instanceof Error ? e.message : "Suppression impossible.");
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  }
+
   return (
     <section className="my-sessions">
       <div className="sessions-heading">
@@ -95,6 +134,7 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
             <button onClick={() => onOpen(plan)}>Reprendre</button>
             <button onClick={() => onOpen(duplicateSession(plan))}>Dupliquer</button>
             <button onClick={() => onTerrain(plan)}>Vue terrain</button>
+            <button className="danger" onClick={() => removeLocal(plan.id)}>Supprimer de ce téléphone</button>
           </div>
         </article>
       ))}
@@ -110,11 +150,12 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
             <button disabled={busy} onClick={() => void fromAccount(() => chargerBrouillon(ref.id), resumeAccount)}>Reprendre</button>
             <button disabled={busy} onClick={() => void fromAccount(() => chargerBrouillon(ref.id), p => onOpen(duplicateSession(p)))}>Dupliquer</button>
             <button disabled={busy} onClick={() => void fromAccount(() => chargerBrouillon(ref.id), onTerrain)}>Vue terrain</button>
+            <button className="danger" disabled={busy} onClick={() => void removeAccountDraft(ref)}>Supprimer le brouillon</button>
           </div>
         </article>
       ))}
-      {proposals.length > 0 && <h3>Propositions enregistrées</h3>}
-      {proposals.map(ref => (
+      {proposals.length > 0 && <h3>Propositions enregistrées ({proposals.length})</h3>}
+      {(showAll ? proposals : proposals.slice(0, 5)).map(ref => (
         <article className="session-item" key={ref.id}>
           <h4>{ref.titre}</h4>
           <small>Proposition n°{ref.id} du {savedTime(ref.saved_at)}</small>
@@ -126,9 +167,15 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
             {moi && <ProposalPdf moi={moi} proposition={ref} disabled={busy}/>}
             <button disabled={busy} onClick={() => void fromAccount(() => chargerProposition(ref.id), onTerrain)}>Vue terrain</button>
             <button disabled={busy} onClick={() => void fromAccount(() => chargerProposition(ref.id), p => onOpen(duplicateSession(p, ref.id)))}>Utiliser comme base</button>
+            <button className="danger" disabled={busy} onClick={() => void removeProposal(ref)}>Supprimer la proposition</button>
           </div>
         </article>
       ))}
+      {proposals.length > 5 && (
+        <button className="load-more-btn" onClick={() => setShowAll(v => !v)}>
+          {showAll ? "Réduire la liste" : `Afficher les ${proposals.length} propositions`}
+        </button>
+      )}
     </section>
   );
 }

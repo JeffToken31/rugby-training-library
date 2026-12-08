@@ -128,6 +128,13 @@ def route_propositions(environ):
                 )
             return error(405)
         if len(parts) == 3 and parts[2].isdigit():
+            if method == "DELETE":
+                # Lot confort mobile 3 : suppression individuelle ciblée sur
+                # l'identifiant ET le compte authentifié (C1) ; 404 si absente.
+                if store.get_proposal(compte["id"], int(parts[2])) is None:
+                    return json_response(HTTPStatus.NOT_FOUND, {"error": "Proposition introuvable."})
+                store.delete_proposal(compte["id"], int(parts[2]))
+                return json_response(HTTPStatus.OK, {"ok": True})
             if method != "GET":
                 return error(405)
             prop = store.get_proposal(compte["id"], int(parts[2]))
