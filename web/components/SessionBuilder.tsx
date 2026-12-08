@@ -1698,7 +1698,7 @@ export default function SessionBuilder({
                         setCompteBusy(false);
                       }
                     }}>Utiliser comme base</button>
-                    {p.valide && <ProposalPdf moi={moi} proposition={p} disabled={compteBusy}/>}
+                    <ProposalPdf moi={moi} proposition={p} disabled={compteBusy}/>
                   </div>
                 ))}
               </div>

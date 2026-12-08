@@ -123,7 +123,7 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
               const content = JSON.stringify(modelePartage(plan, ref.id), null, 2);
               download(new File([content], `modele-seance-${ref.id}.json`, {type: "application/json"}));
             })}>Exporter un modèle réutilisable</button>}
-            {moi && ref.valide && <ProposalPdf moi={moi} proposition={ref} disabled={busy}/>}
+            {moi && <ProposalPdf moi={moi} proposition={ref} disabled={busy}/>}
             <button disabled={busy} onClick={() => void fromAccount(() => chargerProposition(ref.id), onTerrain)}>Vue terrain</button>
             <button disabled={busy} onClick={() => void fromAccount(() => chargerProposition(ref.id), p => onOpen(duplicateSession(p, ref.id)))}>Utiliser comme base</button>
           </div>
