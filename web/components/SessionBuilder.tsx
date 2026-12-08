@@ -1199,6 +1199,19 @@ export default function SessionBuilder({
         </div>
       </div>
 
+      <section className="seance-accueil">
+        <label className="field">
+          <span className="field-label">Avant la séance (facultatif)</span>
+          <textarea
+            className="text-input"
+            rows={2}
+            value={plan.accueil ?? ""}
+            placeholder="Ex. : Vagues de passes pendant l'installation des plots"
+            onChange={(e) => updatePlan(d => { d.accueil = e.target.value; })}
+          />
+        </label>
+      </section>
+
       <section className="seance-blocks">
         <h2>Blocs de la séance</h2>
         <ol className="timeline">

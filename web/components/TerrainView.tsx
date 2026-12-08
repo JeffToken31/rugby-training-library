@@ -30,9 +30,17 @@ function Feuille({ fiche }: { fiche: FicheTerrain }) {
     {fiche.groupes.length > 0 && <p>{fiche.groupes.join(" / ")}</p>}
     {fiche.coachs && <p><strong>Éducateurs</strong> · {fiche.coachs}</p>}
     {fiche.objectif && <p><strong>Objectif</strong> · {fiche.objectif}</p>}
+    {fiche.accueil && <p><strong>Avant la séance</strong> · {fiche.accueil}</p>}
     {fiche.blocs.map((b, i) => <details name="bloc-terrain" key={i} open={i === 0}>
       <summary>{i + 1}. {b.titre} · {b.duree != null ? b.duree + " min" : "durée à préciser"}</summary>
       {b.coach && <p><strong>En charge</strong> · {b.coach}</p>}
+      {b.consigne && <p><strong>Consigne</strong> · {b.consigne}</p>}
+      {b.terrains.length > 0 && <div className="terrain-terrains">
+        {b.terrains.map((t, ti) => <div key={ti}>
+          <h4>{t.groupe}</h4>
+          <ul>{t.relais.map((r, ri) => <li key={ri}>{r.min} min{r.coach ? " · Coach : " + r.coach : " · Coach à attribuer"}</li>)}</ul>
+        </div>)}
+      </div>}
       {b.rotations.map((r, ri) => <div key={ri}>
         <h4>{r.titre}</h4>
         <ul>{r.affectations.map((ligne, ai) => <li key={ai}>{ligne}</li>)}</ul>
