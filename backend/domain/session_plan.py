@@ -72,6 +72,39 @@ def minutage(blocks, plan):
     return errors
 
 
+def _valider_terrains(block, group_ids, errors):
+    """Terrains d'opposition (v2 U8) : chaque terrain porte un groupe et des
+    relais de coachs successifs. Groupe inexistant, relais de durée invalide ou
+    même coach sur deux terrains au même moment → avertissements NON bloquants ;
+    le brouillon reste modifiable (cadrage parcours 3 : « rendre le choix à
+    revoir visible et permettre de garder le brouillon »)."""
+    presences = []  # (coach, debut, fin, index_terrain)
+    for index, terrain in enumerate(block.get("terrains", [])):
+        numero = index + 1
+        gid = terrain.get("group_id")
+        if gid not in group_ids:
+            errors.append("Avertissement — Terrain " + str(numero) + " : groupe « " + str(gid) + " » inexistant, choix à revoir.")
+        debut = 0
+        for relais in terrain.get("relays", []):
+            minutes = entier(relais.get("min"))
+            if minutes is None or minutes <= 0:
+                errors.append("Avertissement — Relais de durée invalide sur le terrain " + str(numero) + ", choix à revoir.")
+                continue
+            coach = relais.get("coach")
+            if coach:
+                presences.append((coach, debut, debut + minutes, index))
+            debut += minutes
+    conflits = set()
+    for i in range(len(presences)):
+        for j in range(i + 1, len(presences)):
+            coach_a, debut_a, fin_a, terrain_a = presences[i]
+            coach_b, debut_b, fin_b, terrain_b = presences[j]
+            if coach_a == coach_b and terrain_a != terrain_b and debut_a < fin_b and debut_b < fin_a:
+                conflits.add(coach_a)
+    for coach in sorted(conflits):
+        errors.append("Avertissement — Coach « " + str(coach) + " » sur deux terrains au même moment, choix à revoir.")
+
+
 def validate(plan, catalogue):
     errors = []
     records = {e["id"]:e for e in catalogue["exercises"]}
@@ -106,7 +139,12 @@ def validate(plan, catalogue):
                 if len({clef_obligatoire(s, "station_id", "Affectation") for s in slots}) != len(slots):
                     errors.append("Atelier occupé par plusieurs groupes simultanément")
                 refs += [clef_obligatoire(s, "variant_id", "Affectation") for s in slots]
+        if block.get("terrains"):
+            _valider_terrains(block, group_ids, errors)
         for eid in refs:
+            if eid is None:
+                continue  # « À choisir » : affectation sans exercice (variante du
+                          # club ou station supplémentaire), autorisé dans un brouillon.
             if eid not in records:
                 errors.append("Exercice inconnu : " + str(eid))
     return errors

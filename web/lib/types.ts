@@ -250,6 +250,19 @@ export interface SessionSlot {
   group_id: string;
   station_id: string;
   variant_id: string | null;
+  /** v2 U8 : coach de cette affectation de station, pour ce tour (facultatif).
+   * Absent des snapshots antérieurs — le coach de tour (`SessionRound.coach`)
+   * et le coach de bloc restent à leur portée d'origine. */
+  coach?: string | null;
+  /** v2 U8 : titre affiché de l'atelier quand ce n'est pas une fiche du
+   * catalogue (variante du club, ex. « 1+1 contre 1 — soutien au poteau »).
+   * Facultatif ; absent des séances antérieures. */
+  titre?: string | null;
+  /** v2 U8 : provenance du titre (ex. « variante du club »). Facultatif. */
+  provenance?: string | null;
+  /** v2 U8 : réglages / description de la variante du club, conservés dans la
+   * séance. Facultatif. */
+  reglages?: string | null;
 }
 
 export interface SessionRound {
@@ -257,6 +270,21 @@ export interface SessionRound {
   work_min: number;
   transition_min: number;
   assignments: SessionSlot[];
+}
+
+/** v2 U8 : relais d'encadrement sur un terrain d'opposition — un coach pour
+ * une durée (`min`). La somme des relais d'un terrain = duration_min du bloc. */
+export interface OppositionRelay {
+  coach: string | null;
+  min: number;
+}
+
+/** v2 U8 : terrain d'opposition — un groupe existant et ses relais successifs
+ * de coachs (« Ajouter un relais »). Plusieurs terrains se jouent en parallèle
+ * (« Ajouter un terrain en parallèle »). */
+export interface OppositionTerrain {
+  group_id: string;
+  relays: OppositionRelay[];
 }
 
 export interface SessionBlock {
@@ -268,6 +296,11 @@ export interface SessionBlock {
   // v1.1 (2026-11-24) : coach en charge de ce bloc/atelier — nom libre ou
   // login, optionnel (absent dans les snapshots antérieurs).
   coach?: string | null;
+  /** v2 U8 : consigne libre du bloc (surtout opposition), facultative. */
+  consigne?: string | null;
+  /** v2 U8 : terrains + relais de coachs d'un bloc d'opposition. Absent des
+   * snapshots antérieurs et des oppositions sans structure de groupes. */
+  terrains?: OppositionTerrain[];
 }
 
 // Groupe nommé librement d'une équipe (lot peaufinage C, 2026-11-25) : le
@@ -329,6 +362,10 @@ export interface SessionPlan {
   blocks: SessionBlock[];
   pending_decisions?: string[];
   note?: string | null;
+  /** v2 U8 : rubrique facultative « Avant la séance » (ex. « Vagues de passes »),
+   * affichée en tête de la vue terrain, HORS minutage (ce n'est pas un bloc :
+   * elle n'entre ni dans duration_min ni dans opposition_min). */
+  accueil?: string | null;
 }
 
 export interface MinutageDerivee {

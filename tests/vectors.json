@@ -265,6 +265,135 @@
       },
       "etat": {"rc-pairs": "DOCUMENTED_CORE", "rc-two-one": "DOCUMENTED_CORE"},
       "expected": {"valide": false, "erreurs": ["Durées de rotation incohérentes"], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "opposition-relais-simultanes",
+      "plan": {
+        "duration_min": 70,
+        "creneau_min": 90,
+        "players": 14,
+        "coaches": 2,
+        "groups": [{"id": "A", "players": 7}, {"id": "B", "players": 7}],
+        "blocks": [
+          {"kind": "OPPOSITION", "label": "Opposition d'ouverture", "duration_min": 20, "variant_ids": []},
+          {"kind": "WORKSHOPS", "label": "Deux ateliers en rotation", "duration_min": 20, "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "1", "variant_id": "rc-pairs"}, {"group_id": "B", "station_id": "2", "variant_id": "rc-two-one"}]},
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "2", "variant_id": "rc-two-one"}, {"group_id": "B", "station_id": "1", "variant_id": "rc-pairs"}]}
+          ]},
+          {"kind": "OPPOSITION", "label": "Opposition de clôture", "duration_min": 30, "variant_ids": [], "terrains": [
+            {"group_id": "A", "relays": [{"coach": "Camille", "min": 15}, {"coach": "Sam", "min": 15}]},
+            {"group_id": "B", "relays": [{"coach": "Alex", "min": 15}, {"coach": "Jo", "min": 15}]}
+          ]}
+        ]
+      },
+      "etat": {"rc-pairs": "DOCUMENTED_CORE", "rc-two-one": "DOCUMENTED_CORE"},
+      "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "opposition-coach-conflit",
+      "plan": {
+        "duration_min": 70,
+        "creneau_min": 90,
+        "players": 14,
+        "coaches": 2,
+        "groups": [{"id": "A", "players": 7}, {"id": "B", "players": 7}],
+        "blocks": [
+          {"kind": "OPPOSITION", "label": "Opposition d'ouverture", "duration_min": 20, "variant_ids": []},
+          {"kind": "WORKSHOPS", "label": "Deux ateliers en rotation", "duration_min": 20, "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "1", "variant_id": "rc-pairs"}, {"group_id": "B", "station_id": "2", "variant_id": "rc-two-one"}]},
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "2", "variant_id": "rc-two-one"}, {"group_id": "B", "station_id": "1", "variant_id": "rc-pairs"}]}
+          ]},
+          {"kind": "OPPOSITION", "label": "Opposition de clôture", "duration_min": 30, "variant_ids": [], "terrains": [
+            {"group_id": "A", "relays": [{"coach": "Camille", "min": 15}, {"coach": "Sam", "min": 15}]},
+            {"group_id": "B", "relays": [{"coach": "Camille", "min": 15}, {"coach": "Jo", "min": 15}]}
+          ]}
+        ]
+      },
+      "etat": {"rc-pairs": "DOCUMENTED_CORE", "rc-two-one": "DOCUMENTED_CORE"},
+      "expected": {"valide": true, "erreurs": [], "avertissements": ["Avertissement — Coach « Camille » sur deux terrains au même moment, choix à revoir."], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "opposition-groupe-inexistant",
+      "plan": {
+        "duration_min": 70,
+        "creneau_min": 90,
+        "players": 14,
+        "coaches": 2,
+        "groups": [{"id": "A", "players": 7}, {"id": "B", "players": 7}],
+        "blocks": [
+          {"kind": "OPPOSITION", "label": "Opposition d'ouverture", "duration_min": 20, "variant_ids": []},
+          {"kind": "WORKSHOPS", "label": "Deux ateliers en rotation", "duration_min": 20, "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "1", "variant_id": "rc-pairs"}, {"group_id": "B", "station_id": "2", "variant_id": "rc-two-one"}]},
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "2", "variant_id": "rc-two-one"}, {"group_id": "B", "station_id": "1", "variant_id": "rc-pairs"}]}
+          ]},
+          {"kind": "OPPOSITION", "label": "Opposition de clôture", "duration_min": 30, "variant_ids": [], "terrains": [
+            {"group_id": "Z", "relays": [{"coach": "Camille", "min": 30}]}
+          ]}
+        ]
+      },
+      "etat": {"rc-pairs": "DOCUMENTED_CORE", "rc-two-one": "DOCUMENTED_CORE"},
+      "expected": {"valide": true, "erreurs": [], "avertissements": ["Avertissement — Terrain 1 : groupe « Z » inexistant, choix à revoir."], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "atelier-a-choisir",
+      "plan": {
+        "duration_min": 70,
+        "creneau_min": 90,
+        "players": 14,
+        "coaches": 2,
+        "groups": [{"id": "A", "players": 7}, {"id": "B", "players": 7}],
+        "blocks": [
+          {"kind": "OPPOSITION", "label": "Opposition d'ouverture", "duration_min": 20, "variant_ids": []},
+          {"kind": "WORKSHOPS", "label": "Deux ateliers en rotation", "duration_min": 20, "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "1", "variant_id": "rc-pairs"}, {"group_id": "B", "station_id": "2", "variant_id": null}]},
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "2", "variant_id": "rc-two-one"}, {"group_id": "B", "station_id": "1", "variant_id": "rc-pairs"}]}
+          ]},
+          {"kind": "OPPOSITION", "label": "Opposition de clôture", "duration_min": 30, "variant_ids": []}
+        ]
+      },
+      "etat": {"rc-pairs": "DOCUMENTED_CORE", "rc-two-one": "DOCUMENTED_CORE"},
+      "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "variante-club-titre",
+      "plan": {
+        "duration_min": 70,
+        "creneau_min": 90,
+        "players": 14,
+        "coaches": 2,
+        "groups": [{"id": "A", "players": 7}, {"id": "B", "players": 7}],
+        "blocks": [
+          {"kind": "OPPOSITION", "label": "Opposition d'ouverture", "duration_min": 20, "variant_ids": []},
+          {"kind": "WORKSHOPS", "label": "Deux ateliers en rotation", "duration_min": 20, "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "1", "variant_id": null, "titre": "1+1 contre 1 — soutien au poteau", "provenance": "variante du club", "reglages": "Un attaquant, un soutien, un défenseur ; couloir étroit."}, {"group_id": "B", "station_id": "2", "variant_id": null, "titre": "Plaquage 1 contre 1 — choix du couloir", "provenance": "variante du club"}]},
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "2", "variant_id": null, "titre": "Plaquage 1 contre 1 — choix du couloir", "provenance": "variante du club"}, {"group_id": "B", "station_id": "1", "variant_id": null, "titre": "1+1 contre 1 — soutien au poteau", "provenance": "variante du club"}]}
+          ]},
+          {"kind": "OPPOSITION", "label": "Opposition de clôture", "duration_min": 30, "variant_ids": []}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "accueil-hors-minutage",
+      "plan": {
+        "duration_min": 70,
+        "creneau_min": 90,
+        "players": 14,
+        "coaches": 2,
+        "accueil": "Vagues de passes",
+        "groups": [{"id": "A", "players": 7}, {"id": "B", "players": 7}],
+        "blocks": [
+          {"kind": "OPPOSITION", "label": "Opposition d'ouverture", "duration_min": 20, "variant_ids": []},
+          {"kind": "WORKSHOPS", "label": "Deux ateliers en rotation", "duration_min": 20, "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "1", "variant_id": "rc-pairs"}, {"group_id": "B", "station_id": "2", "variant_id": "rc-two-one"}]},
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "2", "variant_id": "rc-two-one"}, {"group_id": "B", "station_id": "1", "variant_id": "rc-pairs"}]}
+          ]},
+          {"kind": "OPPOSITION", "label": "Opposition de clôture", "duration_min": 30, "variant_ids": []}
+        ]
+      },
+      "etat": {"rc-pairs": "DOCUMENTED_CORE", "rc-two-one": "DOCUMENTED_CORE"},
+      "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
     }
   ],
   "filters": [

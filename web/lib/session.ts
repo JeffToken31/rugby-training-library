@@ -7,6 +7,7 @@ import type {
   Card,
   MinutageDerivee,
   SeanceCheck,
+  SessionBlock,
   SessionPlan,
 } from "./types";
 
@@ -91,6 +92,49 @@ function minutageContrôles(blocks: { duration_min: number | null; label: string
   return true;
 }
 
+// Miroir de session_plan._valider_terrains : avertissements NON bloquants sur
+// les terrains d'opposition (groupe inexistant, relais de durée invalide, même
+// coach sur deux terrains au même moment). Le brouillon reste modifiable.
+function validerTerrains(block: SessionBlock, groupIds: string[], errors: string[]): void {
+  const entier = (v: unknown): number | null =>
+    typeof v === "number" && Number.isInteger(v) ? (v as number) : null;
+  const presences: Array<[string, number, number, number]> = [];
+  const terrains = block.terrains ?? [];
+  terrains.forEach((terrain, index) => {
+    const numero = index + 1;
+    const gid = terrain.group_id;
+    if (!groupIds.includes(gid)) {
+      errors.push("Avertissement — Terrain " + numero + " : groupe « " + String(gid) + " » inexistant, choix à revoir.");
+    }
+    let debut = 0;
+    for (const relais of terrain.relays ?? []) {
+      const minutes = entier(relais.min);
+      if (minutes === null || minutes <= 0) {
+        errors.push("Avertissement — Relais de durée invalide sur le terrain " + numero + ", choix à revoir.");
+        continue;
+      }
+      const coach = relais.coach;
+      if (coach) {
+        presences.push([coach, debut, debut + minutes, index]);
+      }
+      debut += minutes;
+    }
+  });
+  const conflits = new Set<string>();
+  for (let i = 0; i < presences.length; i++) {
+    for (let j = i + 1; j < presences.length; j++) {
+      const [coachA, debutA, finA, terrainA] = presences[i];
+      const [coachB, debutB, finB, terrainB] = presences[j];
+      if (coachA === coachB && terrainA !== terrainB && debutA < finB && debutB < finA) {
+        conflits.add(coachA);
+      }
+    }
+  }
+  for (const coach of Array.from(conflits).sort()) {
+    errors.push("Avertissement — Coach « " + coach + " » sur deux terrains au même moment, choix à revoir.");
+  }
+}
+
 // Miroir de session_plan.validate : mêmes erreurs, même ordre.
 // `etatParId` = état qualité (ex. "INCOMPLETE") par id de fiche.
 export function validerLocale(
@@ -157,8 +201,12 @@ export function validerLocale(
         refs.push(...slots.map((s) => s.variant_id));
       }
     }
+    if (block.terrains && block.terrains.length > 0) {
+      validerTerrains(block, groupIds, errors);
+    }
     for (const eid of refs) {
-      if (eid === null || eid === undefined || !(eid in etatParId)) {
+      if (eid === null || eid === undefined) continue; // « À choisir » : pas d'exercice
+      if (!(eid in etatParId)) {
         errors.push("Exercice inconnu : " + String(eid));
       }
     }
