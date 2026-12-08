@@ -10,12 +10,12 @@
 // Un lien « WhatsApp avec le récap » est offert en complément, sans compte ni
 // configuration : il ouvre une conversation avec le texte déjà encodé.
 //
-// Aucune donnée personnelle d'enfant : le récap parle de la séance (blocs,
-// exercices, durées), pas de joueurs. Aucun lien public : le dépôt n'expose
-// pas d'URL de séance — l'EN ATTENTE d'un partage par lien est documenté au
-// rapport.
+// Aucune donnée personnelle d'enfant : le récap se limite à deux lignes (titre
+// de la séance et renvoi à la fiche PDF), sans joueurs ni coachs. Aucun lien
+// public : le dépôt n'expose pas d'URL de séance — l'EN ATTENTE d'un partage
+// par lien est documenté au rapport.
 
-import { terrainDuPlan } from "./terrain";
+import { anonymiser } from "./terrain";
 import type { Fiche } from "./types";
 import type { Proposition } from "./auth";
 
@@ -34,38 +34,25 @@ export function download(file: File): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-// --- Récapitulatif texte d'une proposition (même contenu que la tête du
-// PDF : titre, équipe, éducateurs, minutage, blocs et ateliers). ---
+// --- Récapitulatif texte d'une proposition (retouche PDF : le PDF fait foi).
+// Deux lignes au maximum, même pour une séance longue : la première identifie
+// la séance (l'équipe seulement si renseignée et distincte du titre, puis le
+// titre), la seconde renvoie à la fiche PDF. Les champs libres passent par la
+// même anonymisation que le reste : les prénoms des enfants deviennent « joueur ».
+// Ni « Préparée le… », ni heure, ni effectif, ni noms d'enfants ou de coachs,
+// ni blocs, ni rotations, ni consignes, ni signature. Même texte pour le
+// partage natif et WhatsApp ; on évite « PDF ci-joint » (certains téléphones
+// téléchargent le fichier pour qu'on le joigne à la main).
 
-function savedLabel(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("fr-FR", { hour12: false });
-}
-
-export function recapTextePlan(p: Proposition, fiches: Record<string, Fiche> = {}): string {
-  const t = terrainDuPlan(p.plan, fiches, p.titre || p.plan.title, p.minutage);
-  const l = ["Séance : " + t.titre];
-  if (p.saved_at) l.push("Préparée le " + savedLabel(p.saved_at));
-  if (t.equipe) l.push("Équipe : " + t.equipe);
-  l.push("Effectif de séance : " + (t.effectif ?? "à préciser"));
-  if (t.groupes.length) l.push(t.groupes.join(" / "));
-  if (t.coachs) l.push("Éducateurs : " + t.coachs);
-  if (t.objectif) l.push("Objectif : " + t.objectif);
-  const m = t.minutage;
-  l.push(
-    `Créneau ${m.creneau_min} min · planifié ${m.planifie_min} min · ` +
-      `marge ${m.marge_min} min · opposition ${m.opposition_min} min` +
-      (m.partiel ? " (total partiel)" : "")
-  );
-  for (const b of t.blocs) {
-    l.push("• " + b.titre + (b.duree != null ? " · " + b.duree + " min" : " · durée à préciser"));
-    if (b.coach) l.push("En charge : " + b.coach);
-    for (const r of b.rotations) l.push(r.titre, ...r.affectations);
-    for (const a of b.ateliers) l.push(a.titre, a.consigne);
-  }
-  l.push("— Rugby Training Library");
-  return l.join("\n");
+export function recapTextePlan(p: Proposition, _fiches: Record<string, Fiche> = {}): string {
+  const clean = anonymiser(p.plan);
+  const titre = clean(p.titre || p.plan.title || "").trim() || "Séance";
+  const equipe = p.plan.team?.nom ? clean(p.plan.team.nom).trim() : "";
+  // L'équipe n'est ajoutée que si renseignée et n'apparaissant pas déjà dans le
+  // titre : sinon l'information n'est pas distincte (répétition inutile).
+  const distincte = !!equipe && !titre.toLowerCase().includes(equipe.toLowerCase());
+  const identite = distincte ? equipe + " · " + titre : titre;
+  return identite + "\nLe déroulé est dans la fiche PDF.";
 }
 
 // Lien WhatsApp sans numéro de destinataire : la conversation se choisit

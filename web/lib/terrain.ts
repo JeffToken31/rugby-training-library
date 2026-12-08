@@ -25,9 +25,22 @@ function groupLetter(i: number): string {
   return i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
 }
 
+// Retouche PDF (cadrage 2026-12-08) : les deux variantes habituelles du club
+// sont présentées sous leur titre court sur la fiche ; le détail qui suit le
+// tiret reste dans la séance. Limité à ces deux variantes : les autres
+// intitulés personnalisés — y compris ceux contenant un tiret — sont préservés.
+const TITRES_COURTS_CLUB = ["1+1 contre 1", "Plaquage 1 contre 1"];
+function titreCourtClub(titre: string): string {
+  const t = titre.trim();
+  for (const court of TITRES_COURTS_CLUB) {
+    if (t === court || t.startsWith(court + " —")) return court;
+  }
+  return titre;
+}
+
 // Les noms et les identifiants libres des groupes/stations ne quittent pas
 // l'éditeur. Masquer aussi un nom de la liste de joueurs recopié dans un titre.
-function anonymiser(plan: SessionPlan) {
+export function anonymiser(plan: SessionPlan) {
   const names = [...new Set(plan.groups.flatMap((group) => group.joueurs ?? []))]
     .filter((name) => name.trim()).sort((a, b) => b.length - a.length);
   const patterns = names.map((name) => new RegExp(
@@ -111,14 +124,29 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
   };
 }
 
+// Options d'affichage (retouche PDF 2026-12-08). Par défaut (vue terrain,
+// modèle de partage, tests) les libellés restent « Groupe A/B » et les intitulés
+// complets. La fiche PDF et son aperçu activent les noms de groupes (résolus par
+// identifiant) et les titres courts des deux variantes du club.
+export interface TerrainDuPlanOpts {
+  nomsGroupes?: boolean;
+  titresCourts?: boolean;
+}
+
 // Projection commune aux trois sorties. Aucun objet du plan d'origine ni
 // aucune liste nominative ne sont conservés dans le document de terrain.
 export function terrainDuPlan(
   plan: SessionPlan, fiches: Record<string, Fiche>, titre = plan.title,
   minutage: MinutageDerivee = minutageDerivee(plan),
+  opts: TerrainDuPlanOpts = {},
 ) {
   const clean = anonymiser(plan);
-  const groups = new Map(plan.groups.map((g, index) => [g.id, "Groupe " + groupLetter(index)]));
+  const groups = new Map(plan.groups.map((g, index) => [
+    g.id,
+    opts.nomsGroupes && g.name && g.name.trim()
+      ? g.name.trim()
+      : "Groupe " + groupLetter(index),
+  ]));
   const equipe = plan.team;
   const contexte = equipe ? [equipe.nom, equipe.club, equipe.categorie].filter(Boolean).join(" · ") : "";
   const coaches = [plan.coach_principal, ...(plan.coach_logins ?? [])].filter((s): s is string => !!s);
@@ -156,7 +184,7 @@ export function terrainDuPlan(
             const groupe = groups.get(s.group_id) ?? "Groupe à préciser";
             const titre = s.variant_id
               ? fiches[s.variant_id]?.title ?? "Fiche indisponible"
-              : s.titre ? clean(s.titre) : "Atelier à choisir";
+              : s.titre ? clean(opts.titresCourts ? titreCourtClub(s.titre) : s.titre) : "Atelier à choisir";
             return groupe + " → " + (station ? "station " + station : "station à préciser") + " · " + titre +
               (s.coach ? " · Coach : " + clean(s.coach) : "");
           }),

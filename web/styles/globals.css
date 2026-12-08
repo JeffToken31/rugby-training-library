@@ -1913,7 +1913,11 @@ input {
 }
 .pdf-logo { max-height: 52px; max-width: 116px; object-fit: contain; flex: none; }
 .pdf-head-main { flex: 1; min-width: 0; }
-.pdf-title { font-size: 22px; margin: 0; font-weight: 700; color: var(--pdf-primary); }
+/* Retouche PDF 2026-12-08 : titre et chiffres du minutage réduits ; taille de
+   lecture commune (13px) aux lignes groupe, atelier et coach ; les sections se
+   distinguent par la graisse et l'espacement. Page unique, logo, couleurs du
+   club et prénoms conservés. */
+.pdf-title { font-size: 20px; margin: 0; font-weight: 700; color: var(--pdf-primary); }
 .pdf-sub { font-size: 11px; color: #5c6675; margin-top: 2px; }
 .pdf-meta-line { font-size: 12px; color: #3f4a5a; margin: 6px 0 2px; }
 .pdf-minut { display: flex; gap: 8px; margin: 6px 0; }
@@ -1921,7 +1925,7 @@ input {
   flex: 1; text-align: center; background: #f4f5f3; border-radius: 6px;
   padding: 5px 4px; font-size: 10px; color: #3f4a5a;
 }
-.pdf-minut b { display: block; font-size: 17px; color: var(--pdf-primary); font-weight: 700; }
+.pdf-minut b { display: block; font-size: 15px; color: var(--pdf-primary); font-weight: 700; }
 .pdf-groups {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 8px; margin: 8px 0;
@@ -1931,9 +1935,9 @@ input {
   border-radius: 6px; padding: 6px 9px; background: #fbfbfa;
 }
 .pdf-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
-.pdf-group-name { font-weight: 700; font-size: 13.5px; color: var(--pdf-primary); }
+.pdf-group-name { font-weight: 700; font-size: 13px; color: var(--pdf-primary); }
 .pdf-group-count { font-size: 11px; color: #3f4a5a; white-space: nowrap; }
-.pdf-group-prenoms { margin: 3px 0 0; font-size: 13.5px; color: #16181d; }
+.pdf-group-prenoms { margin: 3px 0 0; font-size: 13px; color: #16181d; }
 .pdf-group-empty { color: #5c6675; font-style: italic; }
 .pdf-accueil {
   margin: 8px 0; padding: 6px 9px; background: #f4f5f3;
@@ -1945,7 +1949,8 @@ input {
   font-size: 13px; margin: 0 0 4px; font-weight: 700; color: var(--pdf-primary);
   text-transform: uppercase; letter-spacing: 0.3px;
 }
-.pdf-charge, .pdf-consigne { margin: 2px 0; font-size: 12px; color: #3f4a5a; }
+.pdf-charge { margin: 2px 0; font-size: 13px; color: #3f4a5a; }
+.pdf-consigne { margin: 2px 0; font-size: 12px; color: #3f4a5a; }
 .pdf-terrain {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
   margin: 3px 0; font-size: 13px;

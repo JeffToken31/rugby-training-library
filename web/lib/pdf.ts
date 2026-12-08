@@ -70,7 +70,12 @@ function buildSheet(
   sheet.style.setProperty("--pdf-ink", enrePour(primary));
   if (theme?.couleurs.secondary) sheet.style.setProperty("--pdf-secondary", theme.couleurs.secondary);
 
-  const terrain = terrainDuPlan(p.plan, fiches, p.titre || p.plan.title, p.minutage);
+  // Fiche PDF + aperçu : noms de groupes (résolus par identifiant) et titres
+  // courts des deux variantes du club. Les autres sorties gardent leurs règles.
+  const terrain = terrainDuPlan(p.plan, fiches, p.titre || p.plan.title, p.minutage, {
+    nomsGroupes: true,
+    titresCourts: true,
+  });
 
   // En-tête compact : logo facultatif + titre + équipe + date.
   const head = el("div", "pdf-head", null);
