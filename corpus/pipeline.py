@@ -11,54 +11,46 @@ from . import enrichments
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
-def run(db,manifest,root,out,collect=False,limit=12):
-    root=Path(root); out=Path(out)
+
+def _collect(db,manifest,root,limit):
+    """Collecte réseau bornée des ressources prioritaires ; renvoie les événements."""
     events=[]
-    for name in manifest["data"]:
-        v2.ingest(db,read(root/name))
-    for name in manifest["enrichments"]:
-        enrichments.ingest(db,read(root/name))
-    if collect:
-        blocked=set()
-        cutoff=(datetime.now(timezone.utc)-timedelta(hours=24)).isoformat()
-        # Pending resources come first so a bounded recurring run makes progress.
-        known={row[0] for row in db.execute("SELECT DISTINCT resource_id FROM captures")}
-        queue=list(dict.fromkeys(manifest.get("capture_resources",[])))
-        queue.sort(key=lambda resource_id: resource_id in known)
-        attempted=0
-        for id in queue:
-            if attempted>=limit:
-                break
-            source=db.execute("SELECT url FROM resources WHERE id=?",(id,)).fetchone()
-            if source is None:
-                events.append({"resource_id":id,"state":"FAILED","error":"Ressource inconnue"})
-                continue
-            host=urlsplit(source[0]).netloc
-            recent=db.execute("SELECT 1 FROM ingestion_runs WHERE resource_id=? AND state='BLOCKED' AND started_at>? LIMIT 1",(id,cutoff)).fetchone()
-            if host in blocked or recent:
-                events.append({"resource_id":id,"state":"DEFERRED","error":"Blocage récent ; autre source priorisée"})
-                continue
-            attempted+=1
-            result=captures.capture(db,id,root/"data/raw")
-            if result["state"] in ("DONE","REUSED"):
-                try:
-                    captures.extract_html(db,result["capture_id"])
-                except (OSError,ValueError) as error:
-                    result["extraction_error"]=str(error)
-            if result["state"]=="BLOCKED":
-                blocked.add(host)
-            events.append(result)
-            print(id+" : "+result["state"],flush=True)
-            if result["state"]!="REUSED":
-                time.sleep(0.5)
-    if db.execute("PRAGMA foreign_key_check").fetchall():
-        raise ValueError("Références incohérentes : export annulé")
-    unified=bool((manifest.get("application") or {}).get("consolidation_review"))
-    count=v2.export(db,out,unified)
-    if manifest.get("application"):
-        from . import application_data
-        application_data.export(db,root,out,manifest["application"])
-    items=v2.items(db)
+    blocked=set()
+    cutoff=(datetime.now(timezone.utc)-timedelta(hours=24)).isoformat()
+    # Pending resources come first so a bounded recurring run makes progress.
+    known={row[0] for row in db.execute("SELECT DISTINCT resource_id FROM captures")}
+    queue=list(dict.fromkeys(manifest.get("capture_resources",[])))
+    queue.sort(key=lambda resource_id: resource_id in known)
+    attempted=0
+    for id in queue:
+        if attempted>=limit:
+            break
+        source=db.execute("SELECT url FROM resources WHERE id=?",(id,)).fetchone()
+        if source is None:
+            events.append({"resource_id":id,"state":"FAILED","error":"Ressource inconnue"})
+            continue
+        host=urlsplit(source[0]).netloc
+        recent=db.execute("SELECT 1 FROM ingestion_runs WHERE resource_id=? AND state='BLOCKED' AND started_at>? LIMIT 1",(id,cutoff)).fetchone()
+        if host in blocked or recent:
+            events.append({"resource_id":id,"state":"DEFERRED","error":"Blocage récent ; autre source priorisée"})
+            continue
+        attempted+=1
+        result=captures.capture(db,id,root/"data/raw")
+        if result["state"] in ("DONE","REUSED"):
+            try:
+                captures.extract_html(db,result["capture_id"])
+            except (OSError,ValueError) as error:
+                result["extraction_error"]=str(error)
+        if result["state"]=="BLOCKED":
+            blocked.add(host)
+        events.append(result)
+        print(id+" : "+result["state"],flush=True)
+        if result["state"]!="REUSED":
+            time.sleep(0.5)
+    return events
+
+def _build_report(db,count,items,events):
+    """Rapport de reconstruction : compteurs, événements et inventaire des ressources."""
     report={
         "generated_at":datetime.now(timezone.utc).isoformat(),
         "variants":count,
@@ -75,7 +67,11 @@ def run(db,manifest,root,out,collect=False,limit=12):
         captured=db.execute("SELECT 1 FROM captures WHERE resource_id=? LIMIT 1",(resource["id"],)).fetchone() is not None
         inventory.append({"resource_id":resource["id"],"title":resource["title"],"url":resource["url"],"capture_recorded":captured,"last_attempt":dict(latest) if latest else None})
     report["resource_inventory"]=inventory
-    (out/"ETAT_COLLECTE.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+    return report
+
+def _etat_markdown(count,report,items,events):
+    """Rendu Markdown de ETAT_COLLECTE : champs, tentatives du lot, historique."""
+    inventory=report["resource_inventory"]
     lines=["# État de la bibliothèque","",f"{count} fiches ; {report['documented']} documentées ; {report['incomplete']} incomplètes.",
         f"{report['enriched']} fiches enrichies ; {report['resources']} ressources ; {report['captured_resources']} ressources capturées localement.",
         "", "Une fiche documentée n'est pas nécessairement exhaustive ni validée par un coach.",
@@ -93,8 +89,28 @@ def run(db,manifest,root,out,collect=False,limit=12):
         state="Capture enregistrée" if entry["capture_recorded"] else "Aucune capture"
         detail=(" ; dernière tentative : "+latest["state"]+" le "+latest["started_at"]+(" — "+latest["error"].replace("\n"," ") if latest["error"] else "")) if latest else " ; pas de tentative enregistrée"
         lines.append("- ["+entry["title"]+"]("+entry["url"]+") : "+state+detail)
-    (out/"ETAT_COLLECTE.md").write_text("\n".join(lines)+"\n")
+    return lines
+
+def run(db,manifest,root,out,collect=False,limit=12):
+    root=Path(root); out=Path(out)
+    for name in manifest["data"]:
+        v2.ingest(db,read(root/name))
+    for name in manifest["enrichments"]:
+        enrichments.ingest(db,read(root/name))
+    events=_collect(db,manifest,root,limit) if collect else []
+    if db.execute("PRAGMA foreign_key_check").fetchall():
+        raise ValueError("Références incohérentes : export annulé")
+    unified=bool((manifest.get("application") or {}).get("consolidation_review"))
+    count=v2.export(db,out,unified)
+    if manifest.get("application"):
+        from . import application_data
+        application_data.export(db,root,out,manifest["application"])
+    items=v2.items(db)
+    report=_build_report(db,count,items,events)
+    (out/"ETAT_COLLECTE.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+    (out/"ETAT_COLLECTE.md").write_text("\n".join(_etat_markdown(count,report,items,events))+"\n")
     return report
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--manifest",type=Path,default=v2.ROOT/"data/manifest.json")
