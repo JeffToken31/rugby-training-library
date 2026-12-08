@@ -1253,6 +1253,29 @@ input {
   gap: 10px;
 }
 
+/* Parcours 3 — oppositions : terrains en parallèle, relais de coachs successifs. */
+.opposition-terrains {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.terrain-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+
+.relay-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .assigned-row {
   display: flex;
   flex-wrap: wrap;

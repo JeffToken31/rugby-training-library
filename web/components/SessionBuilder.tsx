@@ -445,6 +445,41 @@ export default function SessionBuilder({
       b.duration_min = rounds.reduce((a, r) => a + r.work_min + r.transition_min, 0);
     });
 
+  // Parcours 3 — oppositions : terrains et relais de coachs. Un terrain porte
+  // un groupe existant et des relais successifs (coach + minutes). Les deux
+  // gestes restent distincts : « + Relais » (encadrement) sur un terrain,
+  // « + Ajouter un terrain en parallèle » (autre groupe, même moment) sur le bloc.
+  const addTerrain = (bi: number) =>
+    updatePlan((draft) => {
+      const b = draft.blocks[bi];
+      const terrains = b.terrains ?? [];
+      const used = new Set(terrains.map((t) => t.group_id));
+      const libre = (draft.groups ?? []).find((g) => !used.has(g.id));
+      const gid = libre?.id ?? (draft.groups ?? [])[0]?.id ?? "";
+      b.terrains = [...terrains, { group_id: gid, relays: [{ coach: null, min: b.duration_min ?? 0 }] }];
+    });
+
+  const removeTerrain = (bi: number, ti: number) =>
+    updatePlan((draft) => {
+      const b = draft.blocks[bi];
+      if (!b.terrains) return;
+      if (b.terrains.length <= 1) { b.terrains = []; return; }
+      b.terrains.splice(ti, 1);
+    });
+
+  const addRelay = (bi: number, ti: number) =>
+    updatePlan((draft) => {
+      const t = draft.blocks[bi].terrains?.[ti];
+      if (t) t.relays.push({ coach: null, min: 0 });
+    });
+
+  const removeRelay = (bi: number, ti: number, rli: number) =>
+    updatePlan((draft) => {
+      const t = draft.blocks[bi].terrains?.[ti];
+      if (!t || t.relays.length <= 1) return;
+      t.relays.splice(rli, 1);
+    });
+
   // Lettre interne libre pour un nouveau groupe — le préremplissage «
   // groupes nommés » l'utilise : l'équipe choisie impose ses groupes à la
   // séance (cadrage 07 — plus de création de groupe à la main dans le
@@ -1394,6 +1429,56 @@ export default function SessionBuilder({
                       }
                     />
                   </label>
+                  {b.kind === "OPPOSITION" && (
+                    <>
+                      <label className="field">
+                        <span className="field-label">Consigne de l'opposition (facultatif)</span>
+                        <textarea className="text-input" rows={2} value={b.consigne ?? ""}
+                          onChange={(e) => updatePlan(d => { d.blocks[bi].consigne = e.target.value; })} />
+                      </label>
+                      <div className="opposition-terrains">
+                        <span className="field-label">Terrains et relais de coachs</span>
+                        {(b.terrains ?? []).map((t, ti) => (
+                          <div className="terrain-card" key={ti}>
+                            <div className="field-row">
+                              <label className="field">
+                                <span className="field-label">Groupe du terrain {ti + 1}</span>
+                                <select className="select-input" value={t.group_id}
+                                  onChange={(e) => updatePlan(d => { d.blocks[bi].terrains![ti].group_id = e.target.value; })}>
+                                  <option value="">— groupe —</option>
+                                  {(plan.groups ?? []).map(g => <option key={g.id} value={g.id}>{groupLabel(g.id)}</option>)}
+                                </select>
+                              </label>
+                              {(b.terrains ?? []).length > 1 && (
+                                <button className="block-delete" aria-label={`Supprimer le terrain ${ti + 1}`}
+                                  onClick={() => removeTerrain(bi, ti)}>×</button>
+                              )}
+                            </div>
+                            {t.relays.map((r, rli) => (
+                              <div className="relay-row" key={rli}>
+                                <CoachSelect label={`Relais ${rli + 1} — coach`} value={r.coach} coaches={coachRefs}
+                                  onChange={name => updatePlan(d => { d.blocks[bi].terrains![ti].relays[rli].coach = name; })} />
+                                <label className="field">
+                                  <span className="field-label">Minutes</span>
+                                  <MinutesInput className="num-input" type="number" inputMode="numeric" min={0} step={1}
+                                    value={r.min}
+                                    onChange={(e) => updatePlan(d => { d.blocks[bi].terrains![ti].relays[rli].min = Number.isInteger(+e.target.value) ? +e.target.value : 0; })} />
+                                </label>
+                                {t.relays.length > 1 && (
+                                  <button className="block-delete" aria-label={`Supprimer le relais ${rli + 1}`}
+                                    onClick={() => removeRelay(bi, ti, rli)}>×</button>
+                                )}
+                              </div>
+                            ))}
+                            <button className="add-round-btn" onClick={() => addRelay(bi, ti)}>+ Relais</button>
+                          </div>
+                        ))}
+                        <button className="add-round-btn" onClick={() => addTerrain(bi)}>
+                          {(b.terrains ?? []).length === 0 ? "+ Ajouter un terrain" : "+ Ajouter un terrain en parallèle"}
+                        </button>
+                      </div>
+                    </>
+                  )}
                   {b.variant_ids.length > 0 && (
                     <div className="assigned-row">
                       {b.variant_ids.map((id, i) => (
