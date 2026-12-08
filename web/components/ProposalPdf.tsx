@@ -86,6 +86,11 @@ export default function ProposalPdf({ moi, proposition, disabled = false }: {
     {whatsapp && <a className="share-link" href={whatsapp} target="_blank" rel="noreferrer">Ouvrir WhatsApp avec le récapitulatif</a>}
     {preview && <Sheet className="pdf-preview" title="Aperçu de la fiche PDF" onClose={() => setPreview(null)}>
       <p>{preview.pages.length} page{preview.pages.length > 1 ? "s" : ""} pour le terrain.</p>
+      {preview.pages.length > 1 && (
+        <p className="check-warn-text" role="status">
+          Débordement : la fiche dépasserait {preview.pages.length} pages A4. Raccourcissez la séance (consignes, blocs) pour qu’elle tienne sur une page — ni consigne coupée, ni prénom masqué en silence.
+        </p>
+      )}
       <div className="pdf-preview-pages">
         {preview.pages.map((pg, i) => <img key={i} className="pdf-preview-page" src={pg.data} alt={`Page ${i + 1} de la fiche PDF`}/>)}
       </div>

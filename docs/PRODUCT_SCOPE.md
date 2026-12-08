@@ -31,11 +31,11 @@ Une équipe enregistrée peut lister ses joueurs (prénom + nom, un par ligne ; 
 ## Sauvegarder, réutiliser et partager
 
 - Une authentification simple des éducateurs fait partie de la V1 : elle permet d’identifier l’auteur, de conserver ses brouillons et de rattacher ses propositions à son compte.
-- Un coach peut être ajouté au club **sans compte** (nom seul, club facultatif) ; l’attribution « quel coach gère quoi » se fait par séance (coach principal) et par atelier (coach en charge du bloc). Les noms de coachs figurent dans la fiche PDF de la séance ; seuls les noms de joueurs en sont exclus.
+- Un coach peut être ajouté au club **sans compte** (nom seul, club facultatif) ; l’attribution « quel coach gère quoi » se fait par séance (coach principal) et par atelier (coach en charge du bloc). Les noms de coachs figurent dans la fiche PDF de la séance ; les prénoms des joueurs y figurent depuis le cadrage PDF du 8 décembre 2026 (le texte de partage et le modèle JSON anonymisé gardent leurs règles).
 - Une séance incomplète peut être sauvegardée en brouillon.
 - Reprendre une proposition partagée crée une nouvelle séance qui conserve un lien vers l’original. Une adaptation de durée, d’effectif ou d’organisation appartient à la séance et laisse la fiche source intacte.
 - La consultation mobile est prioritaire. Mes séances donne accès à l’aperçu PDF, au partage natif selon l’appareil et au téléchargement. Un modèle JSON exporté depuis une proposition structurée peut être repris par un autre coach depuis « Importer une séance ». Le modèle transmet les groupes anonymisés et les identifiants des ateliers. Le lien public de consultation reste une décision future.
-- La fiche PDF de terrain et le récapitulatif partagé ne mentionnent **pas les noms de joueurs** (minimisation : la pièce partagée porte les exercices, les durées et l’effectif, pas les personnes) ; la prévisualisation du PDF avant partage est une vue du même contenu, sans donnée supplémentaire.
+- La fiche PDF de terrain — aperçu et fichier partagé, même moteur de rendu — mentionne les **prénoms des groupes** de la séance enregistrée : le club saisit des prénoms seuls, la chaîne est imprimée telle quelle (aucune coupure au premier espace). Le RGPD formel (consentement, conservation, suppression) reste renvoyé en V2. Le **texte de partage**, le **modèle JSON réutilisable** (anonymisé) et les **autres vues** conservent leurs règles actuelles. La composition des groupes figure une seule fois, la chronologie reprend leurs libellés courts ; les descriptions longues du catalogue restent dans l’application. La prévisualisation avant partage est une vue du même contenu que le fichier.
 
 ## Assistance IA à terme
 

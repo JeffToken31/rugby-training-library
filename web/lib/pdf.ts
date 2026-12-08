@@ -18,6 +18,7 @@ import type { ConseilCoach, Fiche, FieldEntry } from "./types";
 import type { Moi, Proposition } from "./auth";
 import { BADGE_LABELS, CORE_FIELDS, FIELD_LABELS } from "./format";
 import { atelierIdsDuBloc, fieldText, terrainDuPlan } from "./terrain";
+import { enrePour } from "./theme";
 export { atelierIdsDuPlan } from "./terrain";
 
 // Rubriques d'une fiche, en texte : les 4 rubriques cœur d'abord (Objectif,
@@ -60,20 +61,36 @@ function buildSheet(
   fiches: Record<string, Fiche>,
   conseils: ConseilCoach[] = []
 ): HTMLElement {
+  const theme = moi.theme;
   const sheet = el("div", "pdf-sheet", null);
+  // Identité du club → rôles d'impression (variables CSS). Repli : vert de l'app.
+  // Fond blanc / texte sombre quelle que soit la thème de l'app sur le téléphone.
+  const primary = theme?.couleurs.primary || "#0b5d3b";
+  sheet.style.setProperty("--pdf-primary", primary);
+  sheet.style.setProperty("--pdf-ink", enrePour(primary));
+  if (theme?.couleurs.secondary) sheet.style.setProperty("--pdf-secondary", theme.couleurs.secondary);
 
   const terrain = terrainDuPlan(p.plan, fiches, p.titre || p.plan.title, p.minutage);
-  sheet.appendChild(el("h1", "pdf-title", terrain.titre));
-  const meta = el("div", "pdf-meta", null);
-  meta.appendChild(el("span", null, "Éducateurs : " + (terrain.coachs || moi.login)));
-  if (terrain.equipe) meta.appendChild(el("span", null, "Équipe : " + terrain.equipe));
-  meta.appendChild(el("span", null, "Effectif de séance : " + (terrain.effectif ?? "à préciser")));
-  if (terrain.groupes.length) meta.appendChild(el("span", null, terrain.groupes.join(" / ")));
-  if (terrain.objectif) meta.appendChild(el("span", null, "Objectif : " + terrain.objectif));
-  if (p.saved_at) meta.appendChild(el("span", null, savedLabel(p.saved_at)));
-  sheet.appendChild(meta);
-  if (terrain.accueil)
-    sheet.appendChild(el("p", "pdf-accueil", "Avant la séance : " + terrain.accueil));
+
+  // En-tête compact : logo facultatif + titre + équipe + date.
+  const head = el("div", "pdf-head", null);
+  if (theme?.logo) {
+    const img = document.createElement("img");
+    img.className = "pdf-logo";
+    img.alt = "";
+    img.src = theme.logo;
+    // Sans logo ou si le chargement échoue : on libère l'espace, la fiche sort quand même.
+    img.addEventListener("error", () => img.remove());
+    head.appendChild(img);
+  }
+  const headMain = el("div", "pdf-head-main", null);
+  headMain.appendChild(el("h1", "pdf-title", terrain.titre));
+  const subBits: string[] = [];
+  if (terrain.equipe) subBits.push(terrain.equipe);
+  if (p.saved_at) subBits.push(savedLabel(p.saved_at));
+  if (subBits.length) headMain.appendChild(el("div", "pdf-sub", subBits.join("  ·  ")));
+  head.appendChild(headMain);
+  sheet.appendChild(head);
 
   // Minutage (créneau / planifié / marge / opposition).
   const m = p.minutage;
@@ -90,9 +107,37 @@ function buildSheet(
   cell("opposition", m.opposition_min);
   sheet.appendChild(min);
 
+  // Éducateurs, effectif, objectif (compacts).
+  const metaBits: string[] = [];
+  if (terrain.coachs) metaBits.push("Éducateurs : " + terrain.coachs);
+  if (terrain.effectif != null) metaBits.push("Effectif : " + terrain.effectif);
+  if (terrain.objectif) metaBits.push("Objectif : " + terrain.objectif);
+  if (metaBits.length) sheet.appendChild(el("p", "pdf-meta-line", metaBits.join("   ·   ")));
+
+  // Encarts groupes : libellé, effectif, prénoms (une seule fois).
+  // Prénoms saisis « prénom seul » par le club (RGPD formel renvoyé en V2) :
+  // imprimés tels quels, sans coupure au premier espace. Sans liste : effectif seul.
+  const groupsWrap = el("div", "pdf-groups", null);
+  (p.plan.groups ?? []).forEach((g, i) => {
+    const letter = i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+    const box = el("div", "pdf-group", null);
+    const gh = el("div", "pdf-group-head", null);
+    gh.appendChild(el("span", "pdf-group-name", g.name && g.name.trim() ? g.name.trim() : "Groupe " + letter));
+    gh.appendChild(el("span", "pdf-group-count", g.players + (g.players > 1 ? " joueurs" : " joueur")));
+    box.appendChild(gh);
+    const prenom = (g.joueurs ?? []).map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
+    box.appendChild(el("p", prenom ? "pdf-group-prenoms" : "pdf-group-prenoms pdf-group-empty",
+      prenom || "Effectif seul — prénoms à compléter"));
+    groupsWrap.appendChild(box);
+  });
+  sheet.appendChild(groupsWrap);
+
+  // Accueil facultatif.
+  if (terrain.accueil) sheet.appendChild(el("p", "pdf-accueil", "Avant la séance : " + terrain.accueil));
+
   // Blocs à la suite.
   const blocksWrap = el("div", "pdf-blocks", null);
-  for (const [index, b] of terrain.blocs.entries()) {
+  for (const b of terrain.blocs) {
     const block = el("section", "pdf-block", null);
     const head = b.titre + (b.duree != null ? " · " + b.duree + " min" : " · durée à préciser");
     block.appendChild(el("h3", "pdf-block-head", head));
@@ -108,13 +153,8 @@ function buildSheet(
     for (const rotation of b.rotations) {
       block.appendChild(el("h4", "pdf-rotations", rotation.titre));
       for (const ligne of rotation.affectations)
-        block.appendChild(el("p", null, ligne));
+        block.appendChild(el("p", "pdf-affectation", ligne));
     }
-
-    for (const id of atelierIdsDuBloc(p.plan.blocks[index]))
-      block.appendChild(
-        buildAtelier(fiches[id], conseils.filter((c) => c.variant_id === id))
-      );
 
     blocksWrap.appendChild(block);
   }
@@ -231,6 +271,17 @@ export async function renderSheetPages(
   holder.appendChild(sheet);
   document.body.appendChild(holder);
   try {
+    // Logo (facultatif) : attendre son chargement avant la capture ; s'il échoue,
+    // buildSheet l'a déjà retiré — l'espace est libéré, la fiche sort quand même.
+    const imgs = Array.from(sheet.querySelectorAll("img"));
+    await Promise.all(imgs.map((img) =>
+      img.complete
+        ? Promise.resolve(null)
+        : new Promise((r) => {
+            img.addEventListener("load", () => r(null));
+            img.addEventListener("error", () => r(null));
+          })
+    ));
     // Un frame pour laisser le navigateur disposer le contenu hors écran.
     await new Promise((r) => requestAnimationFrame(() => r(null)));
     const canvas = await html2canvas(sheet, {

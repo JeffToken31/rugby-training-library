@@ -1,5 +1,13 @@
 # Décisions produit
 
+## 2026-12-08 — Fiche PDF de séance : prénoms des groupes, une page A4
+
+**Évolution ciblée (cadrage « fiche terrain sur une page », lot 1).** La fiche PDF de terrain — aperçu et fichier partagé, même moteur de rendu — mentionne désormais les prénoms des groupes de la séance enregistrée, avec les exercices, durées, relais de coachs et accueil. Le club saisit des prénoms seuls ; la chaîne est imprimée telle quelle, sans coupure au premier espace ni déduction de prénom. Le RGPD formel (consentement, conservation, suppression) reste renvoyé en V2.
+
+**Périmètre limité au PDF.** Le texte de partage, le modèle JSON réutilisable (anonymisé) et les autres vues gardent leurs règles actuelles. La composition des groupes figure une seule fois ; la chronologie reprend leurs libellés courts. Les descriptions longues du catalogue restent consultables dans l'application (la feuille ne les répète pas).
+
+**Une page, débordement visible.** Composition visée sur une page A4 portrait, corps utile d'au moins 10 points à l'impression. Le débordement est détecté et signalé dans l'aperçu avant export : ni deuxième page silencieuse, ni consigne coupée, ni prénom masqué. Identité du club (couleur principale, secondaire, logo) appliquée au papier, avec repli propre sans logo ni thème ; fond blanc et texte sombre même en thème sombre téléphone.
+
 ## 2026-12-08 — Création de séance U8 depuis le téléphone
 
 **Modèle.** La séance porte désormais le coach par affectation de station, les terrains d'opposition avec relais de coachs successifs (`terrains[].relays[]`, la somme des relais d'un terrain valant la durée du bloc), la consigne d'opposition et la rubrique facultative « Avant la séance » (`accueil`), affichée en tête de la vue terrain et hors minutage. Tous ces champs sont optionnels : les séances et propositions V1 existantes restent valables et lisibles, et un coach de bloc ou de rotation conserve sa portée d'origine.
