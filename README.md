@@ -7,12 +7,14 @@ L’application aide les éducateurs à choisir des ateliers et à préparer leu
 | Si tu veux modifier… | Commence ici |
 |---|---|
 | Un écran ou la navigation | [web/pages/](web/pages/) contient les pages Next.js. Les écrans du catalogue, du constructeur et de la vue terrain se trouvent dans [web/components/](web/components/). |
-| Une route de l’API | La fonction `application` de [webapp.py](webapp.py) dirige les requêtes vers leurs gestionnaires. Ce même serveur Python sert le front compilé dans `web/out/`. |
-| Une règle de séance | [session_plan.py](session_plan.py) valide les plans côté serveur. [web/lib/session.ts](web/lib/session.ts) calcule le retour immédiat dans le navigateur. Les deux utilisent les mêmes [cas de test](tests/vectors.json). |
-| La persistance des comptes, équipes ou séances | [app_store.py](app_store.py) gère les écritures dans SQLite. La base applicative est `data/app.sqlite` par défaut, configurable via `RTRL_APP_DB`. |
-| Le contenu du catalogue | [data/manifest.json](data/manifest.json) répertorie les entrées versionnées. [pipeline.py](pipeline.py) reconstruit le catalogue dans une base distincte, `data/rugby-v2.sqlite`, et produit [les exports](exports/). Le serveur lit [APPLICATION.json](exports/APPLICATION.json) au démarrage. |
+| Une route de l’API | Le routage et la fonction `application` vivent dans [backend/http/router.py](backend/http/router.py) ; [webapp.py](webapp.py) reste le point d’entrée qui démarre le serveur et sert le front compilé dans `web/out/`. Les gestionnaires de routes sont répartis par domaine dans [backend/http/](backend/http/). |
+| Une règle de séance | [backend/domain/session_plan.py](backend/domain/session_plan.py) valide les plans côté serveur. [web/lib/session.ts](web/lib/session.ts) calcule le retour immédiat dans le navigateur. Les deux utilisent les mêmes [cas de test](tests/vectors.json). |
+| La persistance des comptes, équipes ou séances | [backend/storage/app_store.py](backend/storage/app_store.py) est la façade du store ; les écritures SQLite sont réparties par domaine dans [backend/storage/](backend/storage/). La base applicative est `data/app.sqlite` par défaut, configurable via `RTRL_APP_DB`. |
+| Le contenu du catalogue | [data/manifest.json](data/manifest.json) répertorie les entrées versionnées. Le package [corpus/](corpus/) reconstruit le catalogue dans une base distincte, `data/rugby-v2.sqlite`, et produit [les exports](exports/) ; [pipeline.py](pipeline.py) n’en est que le point d’entrée. Le serveur lit [APPLICATION.json](exports/APPLICATION.json) au démarrage. |
 
-**Suivre un brouillon de l’écran jusqu’à la base.** Quand l’éducateur modifie une séance, [SessionBuilder.tsx](web/components/SessionBuilder.tsx) conserve sa copie sur l’appareil via [draft.ts](web/lib/draft.ts). Quand il choisit « Enregistrer sur mon compte », [auth.ts](web/lib/auth.ts) envoie `PUT /api/brouillons/{id}`. Dans [webapp.py](webapp.py), `_route_brouillons` identifie le compte, puis appelle `AppStore.upsert_draft` pour enregistrer son brouillon.
+Le code Python tient en deux packages à la racine : **`backend/`** (le serveur applicatif — `config`, `catalogue`, `domain/`, `http/`, `storage/`) et **`corpus/`** (la construction et l’export du catalogue, hors ligne). La racine ne conserve que des points d’entrée fins (`webapp.py`, `pipeline.py`, `exercise_tags.py`). Cette séparation prépare la v2 (voir [docs/v2-cadrage.md](docs/v2-cadrage.md)) : les entités club, les rôles et les présences s’ajouteront dans `backend/` — domaine, routes et stockage par domaine — sans toucher au catalogue.
+
+**Suivre un brouillon de l’écran jusqu’à la base.** Quand l’éducateur modifie une séance, [SessionBuilder.tsx](web/components/SessionBuilder.tsx) conserve sa copie sur l’appareil via [draft.ts](web/lib/draft.ts). Quand il choisit « Enregistrer sur mon compte », [auth.ts](web/lib/auth.ts) envoie `PUT /api/brouillons/{id}`. Dans [backend/http/sessions.py](backend/http/sessions.py), `route_brouillons` identifie le compte, puis appelle `AppStore.upsert_draft` pour enregistrer son brouillon.
 
 **[Ouvrir le catalogue complet](exports/CATALOGUE.md)**
 
@@ -57,8 +59,8 @@ Les fichiers dans [exports/](exports/) sont générés depuis les entrées versi
 | Élément | Rôle |
 |---|---|
 | [data/manifest.json](data/manifest.json) | Ordre des lots et compléments d’application |
-| [catalogue_v2.py](catalogue_v2.py), [enrichments.py](enrichments.py) | Import et historique documentaire dans SQLite |
-| [application_data.py](application_data.py) | Vue d’application, classement, observations et audit |
+| [corpus/catalogue_v2.py](corpus/catalogue_v2.py), [corpus/enrichments.py](corpus/enrichments.py) | Import et historique documentaire dans SQLite |
+| [corpus/application_data.py](corpus/application_data.py) | Vue d’application, classement, observations et audit |
 | [docs/CONTRAT_APPLICATION.md](docs/CONTRAT_APPLICATION.md) | Structure de la vue JSON consommée par l’application et exemple de la trame 70/90 |
 | [tests/](tests/) | Contrôles de reconstruction, de provenance et d’intégrité du catalogue, ainsi que tests des séances et de l’API |
 

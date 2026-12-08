@@ -17,7 +17,7 @@ La v2 est donc une **application club multi-rôles** qui s’appuie sur la V1 (b
 | Bloc | État V1 (vérifié) | Rôle en v2 |
 | --- | --- | --- |
 | Catalogue | 172 fiches (163 visibles, 9 incomplètes), 22 familles, 26 tags (17 compétences × 9 formes de jeu), provenance et états qualité par champ | Source des digests conseil ; fiches consultables par les parents/éducateurs |
-| Constructeur de séance | Trame U8 90/70/20/50, validateur structurel (`session_plan.py`), minutage dérivé, brouillons et propositions par compte, snapshot immuable (D1) | Cœur de la création de séance « avec enregistrement » |
+| Constructeur de séance | Trame U8 90/70/20/50, validateur structurel (`backend/domain/session_plan.py`), minutage dérivé, brouillons et propositions par compte, snapshot immuable (D1) | Cœur de la création de séance « avec enregistrement » |
 | Authentification | PBKDF2-HMAC-SHA256 (600 k itérations), jeton signé stateless, cookie HttpOnly, anti-énumération | Socle d’identité à étendre en multi-rôles / multi-club |
 | Partage de séance | PDF A4 (html2canvas + jsPDF), Web Share API, repli WhatsApp **manuel** (message texte, aucun lien wa.me) | Base du partage terrain par famille |
 | Serveur | Python stdlib, wsgiref, port 8347, front Next.js en export statique servi par le serveur, SQLite local | Socle à durcir pour la prod (voir § 5.5) |
@@ -227,7 +227,7 @@ Option A (§ 3.4) : `GET /api/moi` (ou `GET /api/club/<id>/theme`) → `{couleur
 
 ### 5.5 Ce qui est réutilisable tel quel, et ce qu’il faut durcir (audit V1)
 
-**Réutilisable tel quel** : l’auth complète ; le pattern de scoping par compte (→ par club) ; le moteur `session_plan.py` (déterministe, testé, parité TS verrouillée) ; le modèle de provenance/qualité du catalogue ; le pipeline de reconstruction ; le PDF + partage ; la discipline de test (141 méthodes, vecteurs partagés).
+**Réutilisable tel quel** : l’auth complète ; le pattern de scoping par compte (→ par club) ; le moteur `backend/domain/session_plan.py` (déterministe, testé, parité TS verrouillée) ; le modèle de provenance/qualité du catalogue ; le pipeline de reconstruction ; le PDF + partage ; la discipline de test (141 méthodes, vecteurs partagés).
 
 **À durcir avant la prod v2** (listés par l’audit, classés par priorité) :
 
