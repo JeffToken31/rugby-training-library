@@ -72,6 +72,7 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
     duration_min: plan.duration_min,
     players: plan.players,
     coaches: plan.coaches,
+    accueil: plan.accueil ? clean(plan.accueil) : null,
     groups: plan.groups.map(group => ({id: groups.get(group.id)!, players: group.players})),
     blocks: plan.blocks.map(block => {
       const stations = stationsDuBloc(block);
@@ -80,13 +81,29 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
         label: clean(block.label),
         duration_min: block.duration_min,
         variant_ids: [...(block.variant_ids ?? [])],
+        // Point 4 (2026-12-08) : les coachs (adultes) font partie du modèle
+        // exporté/importé ; seuls les prénoms des enfants restent anonymisés.
+        coach: block.coach ? clean(block.coach) : null,
+        consigne: block.consigne ? clean(block.consigne) : null,
+        terrains: block.terrains?.map(terrain => ({
+          group_id: groups.get(terrain.group_id) ?? "",
+          relays: terrain.relays.map(relay => ({
+            coach: relay.coach ? clean(relay.coach) : null,
+            min: relay.min,
+          })),
+        })),
         rounds: block.rounds?.map(round => ({
           work_min: round.work_min,
           transition_min: round.transition_min,
+          coach: round.coach ? clean(round.coach) : null,
           assignments: round.assignments.map(slot => ({
             group_id: groups.get(slot.group_id) ?? "",
             station_id: String(stations.get(slot.station_id) ?? ""),
             variant_id: slot.variant_id,
+            coach: slot.coach ? clean(slot.coach) : null,
+            titre: slot.titre ? clean(slot.titre) : null,
+            provenance: slot.provenance ? clean(slot.provenance) : null,
+            reglages: slot.reglages ? clean(slot.reglages) : null,
           })),
         })),
       };
@@ -114,6 +131,7 @@ export function terrainDuPlan(
     groupes: plan.groups.map((g) => groups.get(g.id) + " · " + g.players + " joueurs"),
     coachs: clean([...new Set(coaches)].join(", ") || (plan.coaches ? String(plan.coaches) : "")),
     minutage,
+    accueil: clean(plan.accueil ?? ""),
     blocs: plan.blocks.map((block) => {
       const stations = stationsDuBloc(block);
       const kind = KIND_LABELS[block.kind] ?? "Bloc";
@@ -121,6 +139,14 @@ export function terrainDuPlan(
         titre: clean(block.label && block.label !== kind ? kind + " — " + block.label : kind),
         duree: block.duration_min,
         coach: clean(block.coach ?? ""),
+        consigne: clean(block.consigne ?? ""),
+        terrains: (block.terrains ?? []).map((t) => ({
+          groupe: groups.get(t.group_id) ?? "Groupe à préciser",
+          relais: t.relays.map((r) => ({
+            coach: r.coach ? clean(r.coach) : "",
+            min: r.min,
+          })),
+        })),
         rotations: (block.rounds ?? []).map((r, i) => ({
           titre: "Rotation " + (i + 1) + " · " + (r.work_min ?? "?") + " min" +
             (r.transition_min ? " + " + r.transition_min + " min de transition" : "") +
@@ -128,8 +154,11 @@ export function terrainDuPlan(
           affectations: r.assignments.map((s) => {
             const station = stations.get(s.station_id);
             const groupe = groups.get(s.group_id) ?? "Groupe à préciser";
-            const titre = s.variant_id ? fiches[s.variant_id]?.title ?? "Fiche indisponible" : "Atelier à choisir";
-            return groupe + " → " + (station ? "station " + station : "station à préciser") + " · " + titre;
+            const titre = s.variant_id
+              ? fiches[s.variant_id]?.title ?? "Fiche indisponible"
+              : s.titre ? clean(s.titre) : "Atelier à choisir";
+            return groupe + " → " + (station ? "station " + station : "station à préciser") + " · " + titre +
+              (s.coach ? " · Coach : " + clean(s.coach) : "");
           }),
         })),
         ateliers: atelierIdsDuBloc(block).map((id) => {

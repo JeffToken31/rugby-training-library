@@ -1326,7 +1326,11 @@ export default function SessionBuilder({
                             {groupLabel(s.group_id)} → {s.station_id}
                           </span>
                           <span className="slot-exercise">
-                            {s.variant_id ? cardById[s.variant_id]?.title ?? s.variant_id : "Choisir un exercice…"}
+                            {s.variant_id
+                              ? cardById[s.variant_id]?.title ?? s.variant_id
+                              : s.titre
+                                ? s.titre
+                                : "Choisir un exercice…"}
                           </span>
                         </button>
                       ))}
