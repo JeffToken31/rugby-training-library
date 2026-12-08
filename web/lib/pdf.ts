@@ -72,6 +72,8 @@ function buildSheet(
   if (terrain.objectif) meta.appendChild(el("span", null, "Objectif : " + terrain.objectif));
   if (p.saved_at) meta.appendChild(el("span", null, savedLabel(p.saved_at)));
   sheet.appendChild(meta);
+  if (terrain.accueil)
+    sheet.appendChild(el("p", "pdf-accueil", "Avant la séance : " + terrain.accueil));
 
   // Minutage (créneau / planifié / marge / opposition).
   const m = p.minutage;
@@ -95,6 +97,14 @@ function buildSheet(
     const head = b.titre + (b.duree != null ? " · " + b.duree + " min" : " · durée à préciser");
     block.appendChild(el("h3", "pdf-block-head", head));
     if (b.coach) block.appendChild(el("p", "pdf-charge", "En charge : " + b.coach));
+    if (b.consigne) block.appendChild(el("p", "pdf-consigne", "Consigne : " + b.consigne));
+    for (const t of b.terrains) {
+      const terr = el("div", "pdf-terrain", null);
+      terr.appendChild(el("h4", "pdf-terrain-groupe", t.groupe));
+      for (const r of t.relais)
+        terr.appendChild(el("p", null, r.min + " min" + (r.coach ? " · Coach : " + r.coach : " · Coach à attribuer")));
+      block.appendChild(terr);
+    }
     for (const rotation of b.rotations) {
       block.appendChild(el("h4", "pdf-rotations", rotation.titre));
       for (const ligne of rotation.affectations)
