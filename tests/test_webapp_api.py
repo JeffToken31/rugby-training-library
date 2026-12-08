@@ -301,10 +301,19 @@ class SeanceApiTests(unittest.TestCase):
         workshops = [b for b in trame["blocks"] if b["kind"] == "WORKSHOPS"]
         self.assertEqual(len(workshops), 1)
         self.assertEqual(len(workshops[0]["rounds"]), 2)
-        # Chaque exercice de rotation existe dans le vrai catalogue.
+        # Les ateliers de la trame sont les deux variantes du club (cadrage
+        # 2026-12-08) : titre + provenance « variante du club », variant_id nul
+        # (ce ne sont pas des fiches du catalogue).
+        titres = set()
         for rnd in workshops[0]["rounds"]:
             for slot in rnd["assignments"]:
-                self.assertIn(slot["variant_id"], self.by_id)
+                self.assertIsNone(slot["variant_id"])
+                self.assertEqual(slot["provenance"], "variante du club")
+                titres.add(slot["titre"])
+        self.assertEqual(
+            titres,
+            {"1+1 contre 1 — soutien au poteau", "Plaquage 1 contre 1 — choix du couloir"},
+        )
 
     def test_valider_trame_reference_ok(self):
         trame = self._trame()
