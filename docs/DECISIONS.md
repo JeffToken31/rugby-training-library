@@ -1,5 +1,15 @@
 # Décisions produit
 
+## 2026-12-08 — Création de séance U8 depuis le téléphone
+
+**Modèle.** La séance porte désormais le coach par affectation de station, les terrains d'opposition avec relais de coachs successifs (`terrains[].relays[]`, la somme des relais d'un terrain valant la durée du bloc), la consigne d'opposition et la rubrique facultative « Avant la séance » (`accueil`), affichée en tête de la vue terrain et hors minutage. Tous ces champs sont optionnels : les séances et propositions V1 existantes restent valables et lisibles, et un coach de bloc ou de rotation conserve sa portée d'origine.
+
+**Variantes du club.** Les ateliers des nouvelles séances sont « 1+1 contre 1 — soutien au poteau » et « Plaquage 1 contre 1 — choix du couloir », variantes décrites par le club et non fiches du catalogue : elles portent un titre, la provenance « variante du club » et leurs réglages dans la séance, avec un exercice non référencé. Une station supplémentaire peut rester « À choisir » sans bloquer. Reprendre ou dupliquer un brouillon conserve ses propres ateliers, même différents de ces nouveaux défauts.
+
+**Export anonymisé (point 4 tranché).** Le modèle exporté/importé inclut les coachs (éducateurs, adultes) ainsi que titre, provenance, réglages, consignes, terrains/relays et accueil. Les prénoms des enfants (mineurs) restent anonymisés en « joueur », comme l'anonymisation existante. Limite assumée : un coach dont le nom correspondrait à celui d'un enfant serait de fait masqué.
+
+**Validation non bloquante.** Un exercice non référencé n'est plus une erreur bloquante. Les terrains d'opposition (groupe inexistant, relais de durée invalide, même coach sur deux terrains au même moment) produisent des avertissements qui laissent le brouillon modifiable. La parité Python/TypeScript est verrouillée par six nouveaux vecteurs (relais et simultanéité, conflit de coach, groupe inexistant, atelier à choisir, variante du club, accueil hors minutage).
+
 ## 2026-12-07 — Parcours éducateur et accès provisoires
 
 Les entrées Ateliers, Mes séances et Mon équipe desservent la préparation U8. La fiche a une adresse stable, et le choix d’un atelier depuis la bibliothèque ou depuis une station conserve la séance en cours. Les groupes tournent entre stations. Une modification de station peut porter sur tous les tours ou sur le seul tour choisi.
