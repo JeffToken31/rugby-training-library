@@ -1,6 +1,18 @@
 # Rugby Training Library
 
-Pour reprendre le projet, commencer par [PROJECT.md](PROJECT.md). Ce guide sert à consulter le catalogue et à le reconstruire localement.
+L’application aide les éducateurs à choisir des ateliers et à préparer leurs séances. [PROJECT.md](PROJECT.md) décrit le périmètre et les décisions produit.
+
+## Se repérer dans le code
+
+| Si tu veux modifier… | Commence ici |
+|---|---|
+| Un écran ou la navigation | [web/pages/](web/pages/) contient les pages Next.js. Les écrans du catalogue, du constructeur et de la vue terrain se trouvent dans [web/components/](web/components/). |
+| Une route de l’API | La fonction `application` de [webapp.py](webapp.py) dirige les requêtes vers leurs gestionnaires. Ce même serveur Python sert le front compilé dans `web/out/`. |
+| Une règle de séance | [session_plan.py](session_plan.py) valide les plans côté serveur. [web/lib/session.ts](web/lib/session.ts) calcule le retour immédiat dans le navigateur. Les deux utilisent les mêmes [cas de test](tests/vectors.json). |
+| La persistance des comptes, équipes ou séances | [app_store.py](app_store.py) gère les écritures dans SQLite. La base applicative est `data/app.sqlite` par défaut, configurable via `RTRL_APP_DB`. |
+| Le contenu du catalogue | [data/manifest.json](data/manifest.json) répertorie les entrées versionnées. [pipeline.py](pipeline.py) reconstruit le catalogue dans une base distincte, `data/rugby-v2.sqlite`, et produit [les exports](exports/). Le serveur lit [APPLICATION.json](exports/APPLICATION.json) au démarrage. |
+
+**Suivre un brouillon de l’écran jusqu’à la base.** Quand l’éducateur modifie une séance, [SessionBuilder.tsx](web/components/SessionBuilder.tsx) conserve sa copie sur l’appareil via [draft.ts](web/lib/draft.ts). Quand il choisit « Enregistrer sur mon compte », [auth.ts](web/lib/auth.ts) envoie `PUT /api/brouillons/{id}`. Dans [webapp.py](webapp.py), `_route_brouillons` identifie le compte, puis appelle `AppStore.upsert_draft` pour enregistrer son brouillon.
 
 **[Ouvrir le catalogue complet](exports/CATALOGUE.md)**
 
@@ -40,17 +52,15 @@ python3 pipeline.py --db /tmp/rugby-rebuild.sqlite --out /tmp/rugby-exports
 
 Les fichiers dans [exports/](exports/) sont générés depuis les entrées versionnées. Pour corriger le corpus, modifier les entrées et régénérer les sorties. La base SQLite et les captures brutes sont locales et ignorées par Git. Un clone peut reconstruire les descriptions sans les captures. Les indicateurs de disponibilité locale dépendent de la machine.
 
-## Organisation
+## Repères pour travailler sur le catalogue
 
 | Élément | Rôle |
 |---|---|
 | [data/manifest.json](data/manifest.json) | Ordre des lots et compléments d’application |
 | [catalogue_v2.py](catalogue_v2.py), [enrichments.py](enrichments.py) | Import et historique documentaire dans SQLite |
 | [application_data.py](application_data.py) | Vue d’application, classement, observations et audit |
-| [session_plan.py](session_plan.py) | Contrôles structurels des brouillons de séances |
-| [exports/APPLICATION.json](exports/APPLICATION.json) | Vue JSON de lecture v1 pour le futur front |
-| [data/session-draft.example.json](data/session-draft.example.json) | Exemple structurel de la trame 70/90 utilisé dans les tests. Voir le [contrat](docs/CONTRAT_APPLICATION.md#exemple-structurel-et-contrôles-existants) |
-| [tests/](tests/) | Reconstruction, provenance, intégrité et minutage |
+| [docs/CONTRAT_APPLICATION.md](docs/CONTRAT_APPLICATION.md) | Structure de la vue JSON consommée par l’application et exemple de la trame 70/90 |
+| [tests/](tests/) | Contrôles de reconstruction, de provenance et d’intégrité du catalogue, ainsi que tests des séances et de l’API |
 
 Les bilans datés et les anciennes missions de collecte sont recensés dans l’[inventaire des archives](archive/README.md).
 
