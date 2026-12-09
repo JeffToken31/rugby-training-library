@@ -422,6 +422,7 @@ function EquipeCard({
 
 export default function Club() {
   const [parametres, setParametres] = useState(false);
+  const [masq, setMasq] = useState(false);
   useEffect(() => {
     const lireRubrique = () => setParametres(window.location.hash === "#parametres");
     lireRubrique();
@@ -752,7 +753,7 @@ export default function Club() {
         <WorkspaceNav active="equipe"/>
       </header>
 
-      <main className="app-main">
+      <main className={"app-main" + (masq ? " club-masque" : "")}>
         {preparationError && <p role="alert">{preparationError}</p>}
         {verifie && !moi ? (
           <div className="connexion-card">
@@ -773,7 +774,7 @@ export default function Club() {
               <section className="club-priority">
                 <h3>Mon effectif</h3>
                 <p>Groupes, joueurs et encadrement de l'équipe active.</p>
-                <a className="btn btn-primary" href="#effectifs">Ouvrir l'effectif</a>
+                <button className="btn btn-primary" onClick={() => setMasq(v => !v)}>{masq ? "Ouvrir l'effectif" : "Masquer l'effectif"}</button>
               </section>
               <section className="club-header-card">
                 {moi.theme?.logo && (

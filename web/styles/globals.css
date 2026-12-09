@@ -138,6 +138,10 @@ input {
   border-radius: var(--radius);
   background: var(--bg-subtle);
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .search-input {
@@ -2681,6 +2685,7 @@ input {
 .club-group-card { border-color: color-mix(in srgb, var(--club-primary) 26%, var(--line)); }
 .club-group-name { color: var(--club-primary); }
 .club-zone-title { color: var(--club-primary); }
+.club-masque .club-zone { display: none; }
 
 /* Effectif permanent : chaque groupe repliable (nom + compteur au repos). */
 .club-group-body > summary {
