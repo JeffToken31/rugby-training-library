@@ -2664,6 +2664,15 @@ input {
 }
 .club-priority h3 { margin: 0; font-size: 15px; }
 .club-priority p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+/* Effectif permanent : chaque groupe repliable (nom + compteur au repos). */
+.club-group-body > summary {
+  cursor: pointer; min-height: 40px; display: flex; align-items: center; gap: 6px;
+  font-weight: 600; font-size: 13px; color: var(--ink-2); list-style: none;
+}
+.club-group-body > summary::-webkit-details-marker { display: none; }
+.club-group-body > summary:before { content: "›"; color: var(--club-primary); font-weight: 700; }
+.club-group-body[open] > summary:before { transform: rotate(90deg); }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;

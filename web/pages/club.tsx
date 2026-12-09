@@ -349,6 +349,8 @@ function EquipeCard({
                   ×
                 </button>
               </div>
+              <details className="club-group-body">
+              <summary>{g.joueurs.length} joueurs</summary>
               {g.joueurs.length > 0 && (
                 <div className="club-group-joueurs">
                   {g.joueurs.map((j) => (
@@ -382,6 +384,7 @@ function EquipeCard({
                   ))}
                 </div>
               )}
+              </details>
             </div>
           ))}
 
