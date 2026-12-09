@@ -75,6 +75,8 @@ export function appliquerThemeClub(theme: ClubTheme | null): void {
       "--accent-ink",
       "--accent-soft",
       "--club-accent",
+      "--club-primary",
+      "--club-secondary",
     ]) {
       style.removeProperty(nom);
     }
@@ -91,6 +93,9 @@ export function appliquerThemeClub(theme: ClubTheme | null): void {
     "--accent-soft",
     douxPour(theme.couleurs.secondary ?? primary, sombre)
   );
+  // Signature club (passe identité) : filet court + touche secondaire adjacente.
+  style.setProperty("--club-primary", primary);
+  style.setProperty("--club-secondary", theme.couleurs.secondary ?? "transparent");
   if (theme.couleurs.accent) {
     style.setProperty("--club-accent", theme.couleurs.accent);
   } else {

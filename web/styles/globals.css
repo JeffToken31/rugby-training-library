@@ -13,6 +13,10 @@
   --accent-ink: #ffffff;
   --accent-soft: #e3f0e9;
   --focus: #0b5d3b;
+  /* Signature club (passe identité) : repli mono-couleur tant qu'aucun thème
+     n'est posé ; le moteur de thème les remplace. */
+  --club-primary: var(--accent);
+  --club-secondary: transparent;
 
   /* Paires de badges validées (texte/fond contrastés). */
   --badge-amber-t: #6b4300;
@@ -2537,6 +2541,46 @@ input {
    débordement du bouton de suppression à 320 px. */
 .compte-ligne { flex-wrap: wrap; }
 .compte-ligne > .compte-ligne-titre { flex: 1 1 100%; }
+
+/* ---- Signature club au repos : filet court double segment ----
+   Posée par le moteur de thème (--club-primary / --club-secondary) ; repli
+   mono-couleur (segment court principal) sans thème. Le halo reste réservé
+   à la sélection ou au bloc ouvert. */
+.sig { position: relative; }
+.sig::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom,
+    var(--club-primary) 0 62%, var(--club-secondary) 62% 100%);
+}
+/* Déclinaison de la signature au repos : cartes du catalogue, listes de
+   séances, blocs du constructeur et cartes club. */
+.card,
+.session-item,
+.seance-blocks > details,
+.club-header-card { position: relative; }
+.card::before,
+.session-item::before,
+.seance-blocks > details::before,
+.club-header-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom,
+    var(--club-primary) 0 62%, var(--club-secondary) 62% 100%);
+}
+.seance-blocks details[open] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--club-primary) 16%, transparent), var(--shadow-sm);
+}
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;
