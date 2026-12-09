@@ -949,6 +949,7 @@ export default function SessionBuilder({
         {actionMsg && <p role="status">{actionMsg}</p>}
         {loadError && <p>Trame indisponible. Votre séance enregistrée reste accessible.</p>}
         <div className="session-actions">
+          <button onClick={() => document.getElementById("effectif-seance")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Effectif et encadrement</button>
           {moi && <button disabled={compteBusy} onClick={() => void saveToAccount()}>Enregistrer sur mon compte</button>}
           {onTerrain && <button onClick={() => onTerrain(plan)}>Vue terrain</button>}
         </div>
@@ -1071,7 +1072,7 @@ export default function SessionBuilder({
             </label>
           )}
         </div>
-        <div className="field-row groups-row" role="group" aria-label="Effectifs par groupe">
+        <div className="field-row groups-row" id="effectif-seance" role="group" aria-label="Effectifs par groupe">
           {(plan.groups ?? []).map((g) => (
             <div className="field group-cell" key={g.id}>
               <span className="field-label">Groupe {g.name ?? g.id} (joueurs)</span>
