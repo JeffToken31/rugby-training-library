@@ -767,9 +767,9 @@ export default function Club() {
           <>
             <nav className="workspace-nav" aria-label="Rubriques du club">
               <a href="#effectifs" aria-current={parametres ? undefined : "page"}>Effectifs</a>
-              <a href="#parametres" aria-current={parametres ? "page" : undefined}>Paramètres</a>
+              <a href="#titre-parametres" aria-current={parametres ? "page" : undefined}>Paramètres</a>
             </nav>
-            <div hidden={parametres}>
+            <div hidden={parametres} id="effectifs">
               <section className="club-priority">
                 <h3>Mon effectif</h3>
                 <p>Groupes, joueurs et encadrement de l'équipe active.</p>

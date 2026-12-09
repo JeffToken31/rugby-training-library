@@ -2360,12 +2360,17 @@ input {
   align-items: center;
 }
 .workspace-nav {
-  position: sticky;
+  position: fixed;
   bottom: 0;
-  z-index: 20;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 520px;
+  z-index: 30;
   background: var(--bg);
   border-top: 1px solid var(--line);
 }
+.app-main { padding-bottom: calc(72px + var(--safe-bottom)); }
 .workspace-nav a {
   flex: 1; min-height: 44px; display: grid; place-items: center;
   font-weight: 600; text-decoration: none; color: var(--ink-2);
@@ -2664,6 +2669,11 @@ input {
 }
 .club-priority h3 { margin: 0; font-size: 15px; }
 .club-priority p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+/* Effectif permanent : coloration légère aux couleurs du club. */
+.club-group-card { border-color: color-mix(in srgb, var(--club-primary) 26%, var(--line)); }
+.club-group-name { color: var(--club-primary); }
+.club-zone-title { color: var(--club-primary); }
 
 /* Effectif permanent : chaque groupe repliable (nom + compteur au repos). */
 .club-group-body > summary {
