@@ -122,6 +122,9 @@ function buildSheet(
   // Encarts groupes : libellé, effectif, prénoms (une seule fois).
   // Prénoms saisis « prénom seul » par le club (RGPD formel renvoyé en V2) :
   // imprimés tels quels, sans coupure au premier espace. Sans liste : effectif seul.
+  if (p.plan.note && p.plan.note.trim()) {
+    sheet.appendChild(el("p", "pdf-preparer", "À préparer avant le terrain : " + p.plan.note.trim()));
+  }
   const groupsWrap = el("div", "pdf-groups", null);
   (p.plan.groups ?? []).forEach((g, i) => {
     const letter = i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
