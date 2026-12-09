@@ -954,6 +954,38 @@ export default function SessionBuilder({
           {onTerrain && <button onClick={() => onTerrain(plan)}>Vue terrain</button>}
         </div>
       </header>
+      <section className="seance-compact sig">
+        <label className="field">
+          <span className="field-label">Titre de la séance</span>
+          <input
+            className="text-input"
+            type="text"
+            value={plan.title}
+            onChange={(e) => updatePlan((d) => void (d.title = e.target.value))}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Objectif de la séance</span>
+          <input className="text-input" value={plan.objective ?? ""}
+            onChange={(e) => updatePlan(d => { d.objective = e.target.value; })} />
+        </label>
+        <label className="field">
+          <span className="field-label">Créneau (min)</span>
+          <MinutesInput
+            className="num-input"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={5}
+            value={plan.creneau_min}
+            onChange={(e) =>
+              updatePlan((d) => {
+                d.creneau_min = Number.isInteger(+e.target.value) ? +e.target.value : 0;
+              })
+            }
+          />
+        </label>
+      </section>
       {linkedCard && (
         <section className="seance-block" aria-label="Ajouter la fiche à la séance">
           <h2>Ajouter « {linkedCard.title} »</h2>
@@ -974,37 +1006,8 @@ export default function SessionBuilder({
         </section>
       )}
       <section className="seance-head">
-        <label className="field">
-          <span className="field-label">Titre de la séance</span>
-          <input
-            className="text-input"
-            type="text"
-            value={plan.title}
-            onChange={(e) => updatePlan((d) => void (d.title = e.target.value))}
-          />
-        </label>
-        <label className="field">
-          <span className="field-label">Objectif de la séance</span>
-          <input className="text-input" value={plan.objective ?? ""}
-            onChange={(e) => updatePlan(d => { d.objective = e.target.value; })} />
-        </label>
+        <h2>Effectif et encadrement</h2>
         <div className="field-row">
-          <label className="field">
-            <span className="field-label">Créneau (min)</span>
-            <MinutesInput
-              className="num-input"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={5}
-              value={plan.creneau_min}
-              onChange={(e) =>
-                updatePlan((d) => {
-                  d.creneau_min = Number.isInteger(+e.target.value) ? +e.target.value : 0;
-                })
-              }
-            />
-          </label>
           {moi ? (
             <div className="field">
               <span className="field-label">Coachs disponibles</span>

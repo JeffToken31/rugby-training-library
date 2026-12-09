@@ -2581,6 +2581,31 @@ input {
 .seance-blocks details[open] {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--club-primary) 16%, transparent), var(--shadow-sm);
 }
+
+/* ---- Déroulé d'abord (passe identité) ----
+   L'en-tête compact (titre/objectif/créneau), l'accueil et les blocs
+   précèdent le formulaire d'effectif ; l'ordre flex réordonne les sections
+   sans déplacer le JSX. */
+.seance-compact {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.seance > .seance-heading { order: 0; }
+.seance > .seance-compact { order: 1; }
+.seance > .seance-block { order: 2; }
+.seance > .seance-accueil { order: 3; }
+.seance > .seance-blocks { order: 4; }
+.seance > .seance-head { order: 5; }
+.seance > .seance-stats { order: 6; }
+.seance > .seance-notes { order: 7; }
+.seance > .seance-check { order: 8; }
+.seance > .seance-save { order: 9; }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;
