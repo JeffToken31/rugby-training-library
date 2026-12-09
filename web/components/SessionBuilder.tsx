@@ -1088,7 +1088,16 @@ export default function SessionBuilder({
                 <summary>{g.name ?? g.id} · {(g.joueurs ?? []).length} joueurs</summary>
                 <div className="group-joueurs">
                   {(g.joueurs ?? []).map((nom) => (
-                    <span className="assigned-chip" key={nom}>
+                    <span className={"assigned-chip" + ((plan.absents ?? []).includes(nom) ? " is-absent" : "")} key={nom}>
+                      <button
+                        className="chip-presence"
+                        aria-label={(plan.absents ?? []).includes(nom) ? `Marquer ${nom} présent` : `Marquer ${nom} absent`}
+                        onClick={() => updatePlan(d => {
+                          const a = new Set(d.absents ?? []);
+                          if (a.has(nom)) a.delete(nom); else a.add(nom);
+                          d.absents = [...a];
+                        })}
+                      >{(plan.absents ?? []).includes(nom) ? "○" : "●"}</button>
                       {nom}
                       <button
                         className="chip-x"

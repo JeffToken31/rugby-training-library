@@ -358,6 +358,8 @@ export interface SessionPlan {
     effectif: number | null;
   } | null;
   groups: SessionGroup[];
+  /** Appel du jour : noms des joueurs absents ; absent de la liste = présent. */
+  absents?: string[];
   objective?: string | null;
   blocks: SessionBlock[];
   pending_decisions?: string[];
