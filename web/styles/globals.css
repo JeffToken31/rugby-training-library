@@ -1927,7 +1927,7 @@ input {
    lecture commune (13px) aux lignes groupe, atelier et coach ; les sections se
    distinguent par la graisse et l'espacement. Page unique, logo, couleurs du
    club et prénoms conservés. */
-.pdf-title { font-size: 16px; margin: 0; font-weight: 700; color: var(--pdf-primary); }
+.pdf-title { font-size: 18px; margin: 0; font-weight: 700; color: var(--pdf-primary); }
 .pdf-sub { font-size: 11px; color: #5c6675; margin-top: 2px; }
 .pdf-meta-line { font-size: 12px; color: #3f4a5a; margin: 6px 0 2px; }
 .pdf-minut { display: flex; gap: 8px; margin: 6px 0; }
@@ -1956,7 +1956,7 @@ input {
 }
 .pdf-block { margin-top: 8px; border-top: 2px solid var(--pdf-primary); padding-top: 5px; }
 .pdf-block-head {
-  font-size: 17px; margin: 0 0 3px; font-weight: 700; color: var(--pdf-primary);
+  font-size: 14px; margin: 0 0 3px; font-weight: 700; color: var(--pdf-primary);
   text-transform: uppercase; letter-spacing: 0.3px;
 }
 .pdf-charge { margin: 2px 0; font-size: 13px; color: #3f4a5a; }
