@@ -2651,6 +2651,19 @@ input {
 .seance-check > summary:before { content: "›"; color: var(--club-primary); font-weight: 700; }
 .group-joueurs-block[open] > summary:before,
 .seance-check[open] > summary:before { transform: rotate(90deg); }
+
+/* Accueil Club : carte prioritaire de l'effectif actif. */
+.club-priority {
+  position: relative; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); padding: 12px 14px 12px 18px; display: grid; gap: 6px;
+  box-shadow: var(--shadow-sm);
+}
+.club-priority:before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 2px;
+  background: linear-gradient(to bottom, var(--club-primary) 0 62%, var(--club-secondary) 62% 100%);
+}
+.club-priority h3 { margin: 0; font-size: 15px; }
+.club-priority p { margin: 0; font-size: 13px; color: var(--ink-2); }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;

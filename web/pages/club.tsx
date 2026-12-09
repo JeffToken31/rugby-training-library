@@ -744,7 +744,7 @@ export default function Club() {
           <a className="back-btn" href="/" aria-label="Retour au catalogue">
             ←
           </a>
-          <h1 className="app-title">Mon équipe</h1>
+          <h1 className="app-title">Club</h1>
         </div>
         <WorkspaceNav active="equipe"/>
       </header>
@@ -767,6 +767,11 @@ export default function Club() {
               <a href="#parametres" aria-current={parametres ? "page" : undefined}>Paramètres</a>
             </nav>
             <div hidden={parametres}>
+              <section className="club-priority">
+                <h3>Mon effectif</h3>
+                <p>Groupes, joueurs et encadrement de l'équipe active.</p>
+                <a className="btn btn-primary" href="#effectifs">Ouvrir l'effectif</a>
+              </section>
               <section className="club-header-card">
                 {moi.theme?.logo && (
                   <img className="club-logo" src={moi.theme.logo} alt="Logo du club" />
