@@ -146,7 +146,12 @@ function buildSheet(
     const block = el("section", "pdf-block", null);
     const head = b.titre + (b.duree != null ? " · " + b.duree + " min" : " · durée à préciser");
     block.appendChild(el("h3", "pdf-block-head", head));
-    if (b.coach) block.appendChild(el("p", "pdf-charge", "En charge : " + b.coach));
+    if (b.coach) {
+      const ch = el("p", "pdf-charge", null);
+      ch.appendChild(document.createTextNode("En charge : "));
+      ch.appendChild(el("strong", null, b.coach));
+      block.appendChild(ch);
+    }
     if (b.consigne) block.appendChild(el("p", "pdf-consigne", "Consigne : " + b.consigne));
     for (const t of b.terrains) {
       const terr = el("div", "pdf-terrain", null);
