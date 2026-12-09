@@ -1084,6 +1084,8 @@ export default function SessionBuilder({
                 />
               </div>
               {(g.joueurs?.length ?? 0) > 0 && (
+                <details className="group-joueurs-block">
+                <summary>{g.name ?? g.id} · {(g.joueurs ?? []).length} joueurs</summary>
                 <div className="group-joueurs">
                   {(g.joueurs ?? []).map((nom) => (
                     <span className="assigned-chip" key={nom}>
@@ -1098,6 +1100,7 @@ export default function SessionBuilder({
                     </span>
                   ))}
                 </div>
+                </details>
               )}
             </div>
           ))}
@@ -1521,8 +1524,8 @@ export default function SessionBuilder({
           ) : null}
       </details>
 
-      <section className="seance-check">
-        <h2>Vérification des durées et des affectations</h2>
+      <details className="seance-check">
+        <summary>Vérification des durées et des affectations</summary>
         {!view ? <p>Catalogue indisponible. Les références des ateliers pourront être vérifiées à la reconnexion.</p> : localCheck.valide ? (
           <p className="check-ok">Les durées et les affectations sont cohérentes.</p>
         ) : (
@@ -1570,7 +1573,7 @@ export default function SessionBuilder({
             )}
           </div>
         )}
-      </section>
+      </details>
 
       <section className="seance-save">
         <h2>Sauvegarde et reprise</h2>

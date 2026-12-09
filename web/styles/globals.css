@@ -2631,6 +2631,20 @@ input {
 .seance-notes > summary::-webkit-details-marker { display: none; }
 .seance-notes > summary:before { content: "›"; color: var(--club-primary); font-weight: 700; }
 .seance-notes[open] > summary:before { transform: rotate(90deg); }
+
+/* Joueurs d'un groupe : repli par groupe ; vérification repliable. */
+.group-joueurs-block > summary,
+.seance-check > summary {
+  cursor: pointer; display: flex; align-items: center; gap: 6px; list-style: none;
+  font-weight: 600; font-size: 13px; color: var(--ink-2); min-height: 40px;
+}
+.seance-check > summary { font-size: 15px; font-weight: 700; color: var(--ink); min-height: 44px; }
+.group-joueurs-block > summary::-webkit-details-marker,
+.seance-check > summary::-webkit-details-marker { display: none; }
+.group-joueurs-block > summary:before,
+.seance-check > summary:before { content: "›"; color: var(--club-primary); font-weight: 700; }
+.group-joueurs-block[open] > summary:before,
+.seance-check[open] > summary:before { transform: rotate(90deg); }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;
