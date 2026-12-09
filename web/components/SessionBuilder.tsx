@@ -1034,27 +1034,6 @@ export default function SessionBuilder({
                 </div>
               )}
               {coachMsg ? <p className="form-error">{coachMsg}</p> : null}
-              <label className="field" style={{ marginTop: 8 }}>
-                <span className="field-label">Coach principal de la séance</span>
-                <select
-                  className="select-input"
-                  aria-label="Coach principal de la séance"
-                  value={plan.coach_principal ?? ""}
-                  onChange={(e) =>
-                    updatePlan((d) => {
-                      d.coach_principal = e.target.value || null;
-                    })
-                  }
-                >
-                  <option value="">— non défini —</option>
-                  {coachRefs.map((c) => (
-                    <option key={(c.login ? "c:" : "n:") + c.nom} value={c.nom}>
-                      {c.nom}
-                      {c.club ? ` (${c.club})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </div>
           ) : (
             <label className="field">

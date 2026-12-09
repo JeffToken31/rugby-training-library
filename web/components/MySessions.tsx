@@ -154,7 +154,9 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
           </div>
         </article>
       ))}
-      {proposals.length > 0 && <h3>Propositions enregistrées ({proposals.length})</h3>}
+      {proposals.length > 0 && (
+      <details className="propositions-block">
+      <summary>Propositions enregistrées ({proposals.length})</summary>
       {(showAll ? proposals : proposals.slice(0, 5)).map(ref => (
         <article className="session-item" key={ref.id}>
           <h4>{ref.titre}</h4>
@@ -175,6 +177,8 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
         <button className="load-more-btn" onClick={() => setShowAll(v => !v)}>
           {showAll ? "Réduire la liste" : `Afficher les ${proposals.length} propositions`}
         </button>
+      )}
+      </details>
       )}
     </section>
   );

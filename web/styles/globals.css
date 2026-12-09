@@ -2600,12 +2600,21 @@ input {
 .seance > .seance-compact { order: 1; }
 .seance > .seance-block { order: 2; }
 .seance > .seance-accueil { order: 3; }
-.seance > .seance-blocks { order: 4; }
-.seance > .seance-head { order: 5; }
+.seance > .seance-head { order: 4; }
+.seance > .seance-blocks { order: 5; }
 .seance > .seance-stats { order: 6; }
 .seance > .seance-notes { order: 7; }
 .seance > .seance-check { order: 8; }
 .seance > .seance-save { order: 9; }
+
+/* Propositions enregistrées : repliées par défaut (page qui ne s'arrête pas). */
+.propositions-block > summary {
+  cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px;
+  font-weight: 700; font-size: 15px; list-style: none;
+}
+.propositions-block > summary::-webkit-details-marker { display: none; }
+.propositions-block > summary:before { content: "›"; color: var(--club-primary); font-weight: 700; }
+.propositions-block[open] > summary:before { transform: rotate(90deg); }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;
