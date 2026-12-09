@@ -736,7 +736,7 @@ input {
 
 .bottom-cta {
   position: fixed;
-  bottom: 0;
+  bottom: 52px;
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
@@ -2359,7 +2359,13 @@ input {
   gap: 8px;
   align-items: center;
 }
-.workspace-nav { margin-top: 6px; border-top: 1px solid var(--line); }
+.workspace-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
 .workspace-nav a {
   flex: 1; min-height: 44px; display: grid; place-items: center;
   font-weight: 600; text-decoration: none; color: var(--ink-2);

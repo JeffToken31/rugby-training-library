@@ -158,7 +158,6 @@ export default function Home() {
             try { localStorage.setItem("rtrl-theme", next); } catch {}
           }}>{theme === "light" ? "🌙" : "☀️"}</button>
         </div>
-        <WorkspaceNav active={section}/>
       </header>
       <main className="app-main">
         {accountError && <p role="status">{accountError}</p>}
@@ -193,6 +192,7 @@ export default function Home() {
       {route === catalogue && !picking && <div className="bottom-cta">
         <button disabled={!ready} onClick={() => start()}>Nouvelle séance</button>
       </div>}
+      <WorkspaceNav active={section} />
     </div>
   );
 }
