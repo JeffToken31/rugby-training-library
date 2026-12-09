@@ -1503,8 +1503,8 @@ export default function SessionBuilder({
         </div>
       </section>
 
-      <section className="seance-notes">
-        <h2>À préparer avant le terrain</h2>
+      <details className="seance-notes">
+        <summary>À préparer avant le terrain</summary>
         {incompleteTitles.length > 0 && <p className="check-warn-text">
           Fiche à compléter avant utilisation : {[...new Set(incompleteTitles)].join(", ")}.
         </p>}
@@ -1519,7 +1519,7 @@ export default function SessionBuilder({
               ))}
             </ul>
           ) : null}
-      </section>
+      </details>
 
       <section className="seance-check">
         <h2>Vérification des durées et des affectations</h2>

@@ -2617,6 +2617,20 @@ input {
 .propositions-block > summary::-webkit-details-marker { display: none; }
 .propositions-block > summary:before { content: "›"; color: var(--club-primary); font-weight: 700; }
 .propositions-block[open] > summary:before { transform: rotate(90deg); }
+
+/* Joueurs d'un groupe : grille nette, nom tronqué (noms longs). */
+.group-joueurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px; }
+.group-joueurs .assigned-chip { min-width: 0; }
+.group-joueurs .assigned-chip > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Section « À préparer avant le terrain » repliable. */
+.seance-notes > summary {
+  cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px;
+  font-weight: 700; font-size: 15px; list-style: none;
+}
+.seance-notes > summary::-webkit-details-marker { display: none; }
+.seance-notes > summary:before { content: "›"; color: var(--club-primary); font-weight: 700; }
+.seance-notes[open] > summary:before { transform: rotate(90deg); }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;

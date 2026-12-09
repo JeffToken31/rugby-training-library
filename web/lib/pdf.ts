@@ -156,8 +156,17 @@ function buildSheet(
     for (const t of b.terrains) {
       const terr = el("div", "pdf-terrain", null);
       terr.appendChild(el("h4", "pdf-terrain-groupe", t.groupe));
-      for (const r of t.relais)
-        terr.appendChild(el("p", null, r.min + " min" + (r.coach ? " · Coach : " + r.coach : " · Coach à attribuer")));
+      for (const r of t.relais) {
+        const rel = el("p", null, null);
+        rel.appendChild(document.createTextNode(r.min + " min"));
+        if (r.coach) {
+          rel.appendChild(document.createTextNode(" · Coach : "));
+          rel.appendChild(el("strong", null, r.coach));
+        } else {
+          rel.appendChild(document.createTextNode(" · Coach à attribuer"));
+        }
+        terr.appendChild(rel);
+      }
       block.appendChild(terr);
     }
     for (const rotation of b.rotations) {
