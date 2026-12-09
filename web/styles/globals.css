@@ -2677,6 +2677,7 @@ input {
 /* Appel du jour : bascule présent/absent sur chaque joueur du groupe. */
 .chip-presence { background: none; border: 0; color: var(--club-primary); font-size: 12px; cursor: pointer; padding: 0 2px; }
 .assigned-chip.is-absent { opacity: .55; }
+.pdf-absents { margin: 6px 0 0; font-size: 12px; color: #8a1c1c; }
 .session-actions button, .tag-suggestion, .return-editor button, .primary-action {
   min-height: 44px; padding: 6px 12px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer;

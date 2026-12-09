@@ -137,6 +137,12 @@ function buildSheet(
   });
   sheet.appendChild(groupsWrap);
 
+  // Appel du jour : joueurs absents (champ facultatif du plan).
+  const absents = (p.plan.absents ?? []).map((x) => (x ?? "").trim()).filter(Boolean);
+  if (absents.length > 0) {
+    sheet.appendChild(el("p", "pdf-absents", "Absents du jour : " + absents.join(", ")));
+  }
+
   // Accueil facultatif.
   if (terrain.accueil) sheet.appendChild(el("p", "pdf-accueil", "Avant la séance : " + terrain.accueil));
 
