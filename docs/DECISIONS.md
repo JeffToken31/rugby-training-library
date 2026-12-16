@@ -1,5 +1,11 @@
 # Décisions produit
 
+## 2026-12-16 — Circuit complet des ateliers
+
+À la création, prévoir un groupe de présents par atelier et un passage par atelier pour chaque groupe. La durée proposée est de 20 minutes, modifiable. L’ajout d’ateliers conserve les exercices et propose le circuit complet avec possibilité de garder le nombre de rotations actuel. La répartition reste modifiable dans le bloc.
+
+Cette décision remplace les conditions de circuit complet de « Groupes par phase », y compris la divisibilité. Conserver les transitions du bloc et déduire leur durée avant de répartir le travail en minutes entières. Ajouter une minute à chacun des premiers tours jusqu’à épuisement du reste.
+
 ## 2026-12-16 — Groupes par phase
 
 La séance conserve l’appel et les groupes principaux sans modifier l’équipe enregistrée. Chaque bloc hors pause peut avoir sa propre répartition. Elle doit conserver l’effectif présent et, si les joueurs sont nommés, inclure chaque présent une seule fois.

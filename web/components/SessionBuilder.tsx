@@ -1,8 +1,8 @@
 import ExercisePicker from "./ExercisePicker";
 import Sheet from "./Sheet";
-import PhaseGroups from "./PhaseGroups";
+import PhaseGroups, { PhaseGroupEditor } from "./PhaseGroups";
 import { actualiserPhase, effectif, groupesPresents, nomGroupe } from "../lib/phase-groups";
-import { adapterStations } from "../lib/phase-stations";
+import { adapterStations, creerCircuit } from "../lib/phase-stations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, InputHTMLAttributes } from "react";
 import type {
@@ -125,6 +125,7 @@ export default function SessionBuilder({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const [insertBefore, setInsertBefore] = useState<number | null>(null);
+  const [circuitIndex, setCircuitIndex] = useState<number | null>(null);
   const [blockKeys, setBlockKeys] = useState<number[]>([]);
   const nextBlockKey = useRef(-1);
   const timeline = useRef<HTMLOListElement>(null);
@@ -379,11 +380,17 @@ export default function SessionBuilder({
     });
   };
 
+  const insertBlock = (block: SessionBlock, index: number) => {
+    editBlocks(draft => { draft.blocks.splice(index, 0, block); }, index);
+  };
+
   const addBlock = (kind: SessionBlock["kind"], index: number) => {
     setInsertBefore(null);
-    editBlocks(draft => {
-      draft.blocks.splice(index, 0, nouveauBloc(kind, draft.groups ?? []));
-    }, index);
+    if (kind === "WORKSHOPS") {
+      setCircuitIndex(index);
+      return;
+    }
+    insertBlock(nouveauBloc(kind, principaux), index);
   };
 
   const removeBlock = (bi: number) =>
@@ -602,6 +609,7 @@ export default function SessionBuilder({
   };
 
   const appliquerGroupes = (bi: number, groupes: SessionGroup[] | undefined, complet: boolean) => {
+    setDestination("");
     updatePlan(d => {
       const block = d.blocks[bi];
       const apres = groupes ?? d.groups;
@@ -658,6 +666,7 @@ export default function SessionBuilder({
     setPlan(clonePlan(p));
     setBlockKeys(p.blocks.map(() => nextBlockKey.current--));
     setInsertBefore(null);
+    setCircuitIndex(null);
     setDestination("");
     setSavedAccountPlan(null);
     setPropResult(null);
@@ -1689,6 +1698,15 @@ export default function SessionBuilder({
             ))}
           </div>
         </Sheet>
+      )}
+
+      {circuitIndex !== null && (
+        <PhaseGroupEditor main={principaux} onClose={() => setCircuitIndex(null)}
+          onCreate={(groups, duration) => {
+            const block = creerCircuit(groups ?? principaux, duration);
+            if (groups) block.groups = structuredClone(groups);
+            insertBlock(block, circuitIndex);
+          }} />
       )}
 
       {picker && (

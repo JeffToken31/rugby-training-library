@@ -1,16 +1,41 @@
-import { nextRotation } from "./session-edit";
+import { repartirEffectif } from "./equipes";
+import { nextRotation, nouveauBloc } from "./session-edit";
 import type { SessionBlock, SessionGroup } from "./types";
 
-/** Durée de chaque tour si l'on peut compléter le circuit à budget constant. */
-export function minutesTourComplet(block: SessionBlock, nombre: number): number | null {
+/** Une minute de travail au moins par tour. Le reste va aux premiers tours. */
+export function repartirMinutes(total: number, nombre: number): number[] | null {
+  if (!Number.isSafeInteger(total) || !Number.isInteger(nombre) || nombre < 1 || total < nombre) return null;
+  return repartirEffectif(total, nombre);
+}
+
+/** Un groupe par station, chaque groupe passe une fois à chaque station. */
+export function creerCircuit(groupes: SessionGroup[], duree: number): SessionBlock {
+  const minutes = repartirMinutes(duree, groupes.length);
+  if (!minutes) throw new RangeError("Prévoyez au moins une minute par atelier.");
+  const block = nouveauBloc("WORKSHOPS", groupes);
+  const tours = block.rounds!;
+  block.duration_min = duree;
+  tours[0].work_min = minutes[0];
+  for (const travail of minutes.slice(1)) {
+    const tour = nextRotation(tours[tours.length - 1]);
+    tour.work_min = travail;
+    tours.push(tour);
+  }
+  return block;
+}
+
+/** Compléter un bloc existant à durée constante, sans déplacer ses transitions. */
+export function dureesCircuit(block: SessionBlock, nombre: number): number[] | null {
   const tours = block.rounds;
-  if (block.kind !== "WORKSHOPS" || !tours?.length ||
-      !Number.isInteger(nombre) || nombre <= tours.length) return null;
-  const travail = tours[0].work_min;
-  if (!Number.isInteger(travail) || travail <= 0 ||
-      !tours.every(tour => tour.work_min === travail && tour.transition_min === 0)) return null;
-  const total = travail * tours.length;
-  return total === block.duration_min && total % nombre === 0 ? total / nombre : null;
+  if (block.kind !== "WORKSHOPS" || !tours?.length || nombre <= tours.length) return null;
+  let travail = 0, transitions = 0;
+  for (const tour of tours) {
+    if (!Number.isInteger(tour.work_min) || tour.work_min < 1 ||
+        !Number.isInteger(tour.transition_min) || tour.transition_min < 0) return null;
+    travail += tour.work_min;
+    transitions += tour.transition_min;
+  }
+  return travail + transitions === block.duration_min ? repartirMinutes(travail, nombre) : null;
 }
 
 /** Modifie uniquement les affectations et, sur demande, les tours du bloc. */
@@ -26,14 +51,15 @@ export function adapterStations(
   if (block.kind !== "WORKSHOPS" || !tours?.length) return;
   const nombre = apres.length;
   if (nombre !== 2 && block.label === "Deux ateliers en rotation") block.label = "Ateliers";
-  if (nombre === avant.length) {
-    // Une répartition à taille égale préserve même les exceptions d'un seul tour.
+  const minutes = tourComplet ? dureesCircuit(block, nombre) : null;
+  if (nombre === avant.length && !minutes) {
+    // Une simple modification des groupes préserve les exceptions de chaque tour.
     for (const tour of tours) {
       for (const slot of tour.assignments) slot.group_id = ids.get(slot.group_id) ?? slot.group_id;
     }
   } else {
-    // Conserver l'ordre du premier tour et réutiliser les stations des suivants
-    // si le premier était incomplet. Les nouvelles places restent à choisir.
+    // Repartir du premier tour, même après suppression d’une rotation intermédiaire.
+    // Les nouvelles stations restent à choisir.
     const stations = [...new Set(tours.flatMap(tour => tour.assignments.map(s => s.station_id)))];
     const numeros = new Set(stations.map(id => id.replace(/^station-/, "")));
     for (let n = 1; stations.length < nombre; n++) {
@@ -50,8 +76,11 @@ export function adapterStations(
     });
   }
 
-  const minutes = tourComplet ? minutesTourComplet(block, nombre) : null;
   if (minutes === null) return;
-  for (const tour of tours) tour.work_min = minutes;
-  while (tours.length < nombre) tours.push(nextRotation(tours[tours.length - 1]));
+  while (tours.length < nombre) {
+    const nouveau = nextRotation(tours[tours.length - 1]);
+    nouveau.transition_min = 0;
+    tours.push(nouveau);
+  }
+  tours.forEach((tour, i) => { tour.work_min = minutes[i]; });
 }

@@ -25,10 +25,16 @@ Chaque rotation d’ateliers peut avoir son propre coach. Ajouter une rotation c
 ## Faire l’appel et adapter les groupes
 
 1. Dans les groupes principaux de la séance, décochez les absents. Sans liste de prénoms, indiquez le nombre de présents par groupe.
-2. Dans le bloc à modifier, hors pause, ouvrez « Adapter les groupes ». Choisissez le nombre de groupes, puis déplacez un joueur par son prénom ou utilisez « Déplacer 1 joueur » si vous gérez uniquement les effectifs.
+2. Dans le bloc à modifier, hors pause, ouvrez « Ateliers et groupes » pour les rotations ou « Adapter les groupes » pour les autres blocs. Choisissez le nombre de groupes, puis déplacez un joueur par son prénom ou utilisez « Déplacer 1 joueur » si vous gérez uniquement les effectifs.
 3. Validez avec « Appliquer à cette phase ». Pour annuler cette répartition, choisissez « Reprendre les principaux » et validez.
 
-**Exemple sur 20 minutes.** Gardez deux groupes de dix pour l’opposition. Dans le bloc ateliers, passez de deux rotations de dix minutes à quatre groupes de cinq et cochez « Faire tous les ateliers » avant de valider. Chaque groupe passe aux quatre stations en quatre rotations de cinq minutes. L’opposition suivante reprend les deux groupes de dix.
+## Organiser les ateliers en rotation
+
+À l’ajout ou à l’insertion d’un bloc, choisissez le nombre d’ateliers en rotation, ajustez la durée proposée (20 minutes) et touchez « Créer le bloc ». Les présents sont répartis en un groupe par atelier. Chaque groupe passe une fois à chaque atelier.
+
+**Exemple avec 20 présents.** Dans « Ateliers et groupes », passez de deux à trois ateliers. Les deux exercices restent en place. Choisissez le troisième et ajustez les groupes à la main si besoin, par exemple 7, 7 et 6 joueurs. L’opposition suivante garde ses deux groupes de dix.
+
+À l’ajout d’un atelier, vous pouvez accepter le circuit complet proposé ou garder les deux rotations actuelles. Sur 20 minutes, le circuit complet donne trois tours de 7, 7 et 6 minutes. Avec deux minutes de transition déjà prévues dans le bloc, il reste trois tours de 6 minutes.
 
 ## Créer un atelier en préparant la séance
 

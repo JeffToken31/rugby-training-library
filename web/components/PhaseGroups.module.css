@@ -8,7 +8,11 @@
 .opener small, .opener strong { display: block; overflow-wrap: anywhere; }
 .opener small { font-size: 12px; color: var(--ink-2); }
 .opener strong { font-size: 15px; }
-.action { max-width: 45%; font-size: 14px; font-weight: 650; color: var(--accent); text-align: right; }
+.action { max-width: 90px; font-size: 14px; font-weight: 650; color: var(--accent); text-align: right; }
+@media (max-width: 360px) {
+  .opener { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .action { max-width: none; text-align: left; }
+}
 .sheet { overflow-wrap: anywhere; }
 .sheet button:disabled { opacity: .5; cursor: default; }
 .intro { margin: 0; font-size: 15px; }
@@ -20,6 +24,7 @@
   margin-top: 12px; background: var(--accent-soft); padding: 8px; border-radius: var(--radius);
   font-size: 16px; text-align: center;
 }
+.controls small { display: block; font-size: 13px; font-weight: 500; }
 .controls button {
   min-height: 44px; min-width: 44px; padding: 0; background: var(--bg); color: var(--accent);
   border: 1px solid var(--line); border-radius: 10px; font-weight: 600; font-size: 23px;
@@ -29,11 +34,17 @@
   font-size: 13px; font-weight: 650;
 }
 .rotation {
-  margin-bottom: 12px; padding: 10px 12px; font-size: 14px; background: var(--bg-subtle);
+  margin-top: 10px; padding: 10px 12px; font-size: 14px; background: var(--bg-subtle);
   border-radius: var(--radius);
 }
 .rotation label { min-height: 44px; cursor: pointer; }
-.rotation input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.rotation input[type="checkbox"] { flex: none; width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.duration { justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
+.duration input {
+  width: 76px; min-height: 44px; padding: 6px 8px; text-align: center;
+  font-size: 16px; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px;
+}
 .rotation small { display: block; font-size: 13px; color: var(--ink-2); }
 .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .group { padding: 6px 12px 10px; border: 1px solid var(--line); border-radius: var(--radius); }

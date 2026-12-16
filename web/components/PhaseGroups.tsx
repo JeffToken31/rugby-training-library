@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SessionBlock, SessionGroup } from "../lib/types";
 import { deplacerJoueur, effectif, nomGroupe, repartirPhase, sansNom } from "../lib/phase-groups";
-import { minutesTourComplet } from "../lib/phase-stations";
+import { dureesCircuit, repartirMinutes } from "../lib/phase-stations";
 import Sheet from "./Sheet";
 import styles from "./PhaseGroups.module.css";
 
@@ -19,36 +19,60 @@ function resume(groups: SessionGroup[]) {
     (same ? " de " + sizes[0] : " · " + sizes.join(" / "));
 }
 
+function bilanTours(minutes: number[]) {
+  if (minutes.length === 1) return "1 passage de " + minutes[0] + " min";
+  const identiques = minutes.every(n => n === minutes[0]);
+  return minutes.length + " rotations" +
+    (identiques ? " de " + minutes[0] : " · " + minutes.join(" + ")) + " min";
+}
+
+function ateliers(count: number) {
+  return count + (count === 1 ? " atelier" : " ateliers");
+}
+
 export default function PhaseGroups(props: Props) {
   const [open, setOpen] = useState(false);
   const groups = props.block.groups ?? props.main;
+  const workshop = props.block.kind === "WORKSHOPS";
   return <div className={styles.panel}>
     <button className={styles.opener} type="button" onClick={() => setOpen(true)}>
       <span>
-        <small>{props.block.groups ? "Groupes de cette phase" : "Groupes principaux"}</small>
+        <small>{workshop ? ateliers(groups.length) + " · " + (props.block.rounds?.length ?? 0) +
+          ((props.block.rounds?.length ?? 0) === 1 ? " rotation" : " rotations")
+          : props.block.groups ? "Groupes de cette phase" : "Groupes principaux"}</small>
         <strong>{resume(groups)}</strong>
       </span>
-      <span className={styles.action}>Adapter les groupes</span>
+      <span className={styles.action}>{workshop ? "Ateliers et groupes" : "Adapter les groupes"}</span>
     </button>
     {props.block.groups?.some(g => g.players === 0) &&
       <p className={styles.warning} role="status">Un groupe est vide. Ajustez la répartition des présents.</p>}
-    {open && <Editor {...props} onClose={() => setOpen(false)} />}
+    {open && <PhaseGroupEditor {...props} onClose={() => setOpen(false)} />}
   </div>;
 }
 
-function Editor({block, main, onApply, onClose}: Props & {onClose: () => void}) {
-  const before = block.groups ?? main;
-  const [groups, setGroups] = useState(before);
+type EditorProps = { onClose: () => void } & (Props | {
+  main: SessionGroup[];
+  block?: undefined;
+  onCreate: (groups: SessionGroup[] | undefined, duration: number) => void;
+});
+
+export function PhaseGroupEditor(props: EditorProps) {
+  const { block, main, onClose } = props;
+  const workshop = !block || block.kind === "WORKSHOPS";
+  const before = block?.groups ?? main;
+  const total = effectif(main);
+  const [groups, setGroups] = useState(() => !block && total > 0 && before.some(g => g.players < 1)
+    ? repartirPhase(main, Math.min(total, before.length)) : before);
+  const [duration, setDuration] = useState("20");
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState("");
-  const total = effectif(main);
   const count = groups.length;
   const inherited = groups === main;
-  const phaseLabel = block.label === "Deux ateliers en rotation" && count !== 2
-    ? "Ateliers en rotation" : block.label;
-  const minutes = minutesTourComplet(block, count);
-  const shrinking = block.kind === "WORKSHOPS" && count < before.length;
+  const minutes = block ? dureesCircuit(block, count) : repartirMinutes(Number(duration), count);
+  const rounds = block?.rounds?.length ?? 0;
+  const shrinking = block?.kind === "WORKSHOPS" && count < before.length;
   const invalid = total <= 0 || !count || groups.some(g => g.players < 1) || effectif(groups) !== total;
+  const invalidTime = !block && !minutes;
   const labels = groups.map(g => nomGroupe(g).toLocaleLowerCase("fr"));
   const duplicate = new Set(labels).size !== count;
 
@@ -56,7 +80,7 @@ function Editor({block, main, onApply, onClose}: Props & {onClose: () => void}) 
     if (n < 1 || (n > total && n >= count)) return;
     setGroups(n === before.length ? before : repartirPhase(main, n));
     setNotice("");
-    setFull(false);
+    setFull(n !== before.length && n > rounds);
   }
 
   function move(from: number, name?: string) {
@@ -84,18 +108,46 @@ function Editor({block, main, onApply, onClose}: Props & {onClose: () => void}) 
       else delete copy.name;
       return copy;
     });
-    onApply(result, full && minutes !== null);
+    if (props.block) props.onApply(result, full && minutes !== null);
+    else if (minutes) props.onCreate(result, Number(duration));
     onClose();
   }
 
-  return <Sheet title="Groupes de cette phase" onClose={onClose} className={styles.sheet}>
-    <p className={styles.intro}><strong>{phaseLabel}</strong> · {total} présent{total !== 1 ? "s" : ""}</p>
+  return <Sheet title={workshop ? "Ateliers et groupes" : "Groupes de cette phase"} onClose={onClose} className={styles.sheet}>
+    <p className={styles.intro}>
+      <strong>{total} présent{total !== 1 ? "s" : ""}</strong>
+      {workshop ? " · Un groupe par atelier" : " · " + block.label}
+    </p>
     <p className={styles.hint}>Les groupes de l’équipe et des autres phases restent inchangés.</p>
     <div className={styles.controls}>
-      <button type="button" aria-label="Retirer un groupe" disabled={count <= 1} onClick={() => resize(count - 1)}>−</button>
-      <strong aria-live="polite">{resume(groups)}</strong>
-      <button type="button" aria-label="Ajouter un groupe" disabled={count >= total} onClick={() => resize(count + 1)}>+</button>
+      <button type="button" aria-label={workshop ? "Retirer un atelier" : "Retirer un groupe"}
+        disabled={count <= 1} onClick={() => resize(count - 1)}>−</button>
+      <strong aria-live="polite">
+        {workshop ? <>{ateliers(count)}<small>{resume(groups)}</small></> : resume(groups)}
+      </strong>
+      <button type="button" aria-label={workshop ? "Ajouter un atelier" : "Ajouter un groupe"}
+        disabled={count >= total} onClick={() => resize(count + 1)}>+</button>
     </div>
+    {!block && <div className={styles.rotation}>
+      <label className={styles.duration}>
+        Durée du bloc (min)
+        <input type="number" inputMode="numeric" min={count} step={1} value={duration}
+          onFocus={e => e.currentTarget.select()} onChange={e => setDuration(e.target.value)} />
+      </label>
+      {minutes && <strong aria-live="polite">{bilanTours(minutes)}</strong>}
+      {count > 1 && <small>Chaque groupe passe une fois à chaque atelier.</small>}
+    </div>}
+    {block && workshop && <div className={styles.rotation}>
+      {minutes && <label>
+        <input type="checkbox" checked={full} onChange={e => setFull(e.target.checked)} />
+        <span>Faire tous les ateliers</span>
+      </label>}
+      <strong aria-live="polite">{full && minutes ? bilanTours(minutes)
+        : rounds + (rounds === 1 ? " rotation conservée" : " rotations conservées")}</strong>
+      <small>{block.duration_min ?? "?"} min au total, transitions comprises.</small>
+      {count > rounds && !minutes &&
+        <small>Vérifiez les durées du bloc. Il faut au moins une minute de travail par atelier pour faire le tour complet.</small>}
+    </div>}
     <div className={styles.tools}>
       <button type="button" disabled={total < count || !count} onClick={() => {
         const parts = repartirPhase(groups, count);
@@ -106,17 +158,7 @@ function Editor({block, main, onApply, onClose}: Props & {onClose: () => void}) 
         setGroups(main); setNotice("Groupes principaux rétablis."); setFull(false);
       }}>Reprendre les principaux</button>
     </div>
-    {block.kind === "WORKSHOPS" && <div className={styles.rotation}>
-      <strong>{count} station{count > 1 ? "s" : ""} · {block.duration_min ?? "?"} min au total</strong>
-      {minutes !== null ? <label>
-        <input type="checkbox" checked={full} onChange={e => setFull(e.target.checked)} />
-        <span>Faire tous les ateliers <b>({count} rotations de {minutes} min)</b></span>
-      </label> : null}
-      {!full && <small>{block.rounds?.length ?? 0} {(block.rounds?.length ?? 0) === 1 ? "rotation conservée." : "rotations conservées."}
-        {count > (block.rounds?.length ?? 0) && minutes === null && " Ajustez les durées et les rotations dans la phase si besoin."}
-      </small>}
-    </div>}
-    {block.kind === "OPPOSITION" && (block.terrains ?? []).some(t =>
+    {block?.kind === "OPPOSITION" && (block.terrains ?? []).some(t =>
       before.findIndex(g => g.id === t.group_id) >= count) &&
       <p className={styles.warning}>Vous devrez réattribuer les terrains dont le groupe disparaît.</p>}
     <p className={styles.hint}>{groups.some(g => g.joueurs?.length)
@@ -140,13 +182,14 @@ function Editor({block, main, onApply, onClose}: Props & {onClose: () => void}) 
       </section>)}
     </div>
     <div className={"sheet-footer " + styles.footer}>
-      <div role="status" className={invalid || duplicate ? styles.warning : styles.hint}>
+      <div role="status" className={invalid || duplicate || invalidTime ? styles.warning : styles.hint}>
         {total < 1 ? "Renseignez l’effectif de la séance." : invalid ?
           "Chaque groupe doit avoir au moins un joueur." : duplicate ?
-          "Choisissez des noms de groupe différents." : notice}
+          "Choisissez des noms de groupe différents." : invalidTime ?
+          "Prévoyez au moins " + count + " min, en minutes entières." : notice}
       </div>
       <button type="button" className="apply-btn" onClick={apply}
-        disabled={invalid || duplicate}>Appliquer à cette phase</button>
+        disabled={invalid || duplicate || invalidTime}>{block ? "Appliquer à cette phase" : "Créer le bloc"}</button>
     </div>
   </Sheet>;
 }
