@@ -5,7 +5,8 @@ import {
   parseImport, recoverLegacyDraft, saveDraft,
 } from "../lib/draft";
 import { bibliothequesPourSeance } from "../lib/ateliers";
-import { assignExercise, nextRotation } from "../lib/session-edit";
+import { assignExercise, nextRotation, nouveauBloc } from "../lib/session-edit";
+import { minutageDerivee } from "../lib/session";
 import type { SessionPlan } from "../lib/types";
 
 export function testDrafts() {
@@ -23,6 +24,39 @@ export function testDrafts() {
     const raw = readFileSync("../data/session-draft.example.json", "utf8");
     const template = parseImport(raw);
     assert.ok(template);
+    for (const kind of ["OPPOSITION", "JEU", "WARMUP", "PAUSE"] as const) {
+      const simple = nouveauBloc(kind, template.groups);
+      assert.equal(simple.kind, kind);
+      assert.equal(simple.duration_min, 10);
+      assert.deepEqual(simple.variant_ids, []);
+      assert.equal(simple.rounds, undefined);
+    }
+
+    const plan = newSession(template);
+    plan.blocks[0].groups = [{ id: "X", players: 14 }];
+    const ateliers = nouveauBloc("WORKSHOPS", plan.groups);
+    assert.equal(ateliers.kind, "WORKSHOPS");
+    assert.equal(ateliers.groups, undefined);
+    assert.equal(ateliers.duration_min, 10);
+    assert.equal(ateliers.rounds?.length, 1);
+    const tour = ateliers.rounds![0];
+    assert.equal(tour.work_min, 10);
+    assert.equal(tour.transition_min, 0);
+    assert.deepEqual(tour.assignments, [
+      { group_id: "A", station_id: "station-1", variant_id: null },
+      { group_id: "B", station_id: "station-2", variant_id: null },
+    ]);
+    plan.blocks.splice(1, 0, ateliers);
+    plan.duration_min = minutageDerivee(plan).planifie_min;
+    assert.equal(plan.duration_min, 80);
+    assert.ok(saveDraft(plan, "compte-insertion"));
+    assert.deepEqual(loadDraft("compte-insertion", plan.id)?.plan, plan);
+
+    const autre = nouveauBloc("WORKSHOPS", [...plan.groups, { id: "Z", players: 2 }]);
+    assert.deepEqual(autre.rounds![0].assignments.map(s => s.group_id), ["A", "B", "Z"]);
+    autre.rounds![0].assignments[0].variant_id = "fiche-test";
+    assert.equal(tour.assignments[0].variant_id, null);
+
     const first = newSession(template);
     const second = newSession(template);
     assert.notEqual(first.id, second.id);

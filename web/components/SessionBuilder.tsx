@@ -1,4 +1,5 @@
 import ExercisePicker from "./ExercisePicker";
+import Sheet from "./Sheet";
 import PhaseGroups from "./PhaseGroups";
 import { actualiserPhase, effectif, groupesPresents, nomGroupe } from "../lib/phase-groups";
 import { adapterStations } from "../lib/phase-stations";
@@ -42,8 +43,10 @@ import {
 import type { PrefillPayload } from "../lib/prefill";
 import { etatParIdDe, KIND_LABELS, validerLocale } from "../lib/session";
 
-import { assignExercise, nextRotation } from "../lib/session-edit";
+import { assignExercise, nextRotation, nouveauBloc } from "../lib/session-edit";
 import type { ExerciseChoice, ExerciseTarget as PickerTarget } from "../lib/session-edit";
+
+const blockKinds = Object.keys(KIND_LABELS) as SessionBlock["kind"][];
 
 function clonePlan(plan: SessionPlan): SessionPlan {
   return structuredClone(plan);
@@ -121,6 +124,21 @@ export default function SessionBuilder({
   const [plan, setPlan] = useState<SessionPlan | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
+  const [insertBefore, setInsertBefore] = useState<number | null>(null);
+  const [blockKeys, setBlockKeys] = useState<number[]>([]);
+  const nextBlockKey = useRef(-1);
+  const timeline = useRef<HTMLOListElement>(null);
+  const revealBlock = useRef<number | null>(null);
+  useEffect(() => {
+    const index = revealBlock.current;
+    if (index === null) return;
+    revealBlock.current = null;
+    const details = timeline.current?.children[index]?.querySelector("details");
+    if (!details) return;
+    details.open = true;
+    details.querySelector("summary")?.focus({ preventScroll: true });
+    details.scrollIntoView({ block: "start" });
+  }, [blockKeys]);
   const [serverCheck, setServerCheck] = useState<SeanceCheck | null>(null);
   const [serverTime, setServerTime] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -349,33 +367,27 @@ export default function SessionBuilder({
     setServerTime(null);
   };
 
-  const addBlock = (kind: SessionPlan["blocks"][number]["kind"]) => {
+  // Les clés restent propres à l’éditeur. Chaque volet ouvert suit son bloc
+  // quand on en insère, déplace ou retire un autre.
+  const editBlocks = (edit: (draft: SessionPlan) => void, reveal: number | null = null) => {
     updatePlan((draft) => {
-      const block: SessionBlock = {
-        kind,
-        label: KIND_LABELS[kind] ?? kind,
-        duration_min: 10,
-        variant_ids: [],
-      };
-      if (kind === "WORKSHOPS") {
-        block.rounds = [
-          {
-            work_min: 10,
-            transition_min: 0,
-            assignments: (draft.groups ?? []).map((g, i) => ({
-              group_id: g.id,
-              station_id: `station-${i + 1}`,
-              variant_id: null,
-            })),
-          },
-        ];
-      }
-      draft.blocks.push(block);
+      const keys = new Map(draft.blocks.map((block, i) => [block, blockKeys[i] ?? i]));
+      edit(draft);
+      revealBlock.current = reveal;
+      setBlockKeys(draft.blocks.map(block => keys.get(block) ?? nextBlockKey.current--));
+      setDestination("");
     });
   };
 
+  const addBlock = (kind: SessionBlock["kind"], index: number) => {
+    setInsertBefore(null);
+    editBlocks(draft => {
+      draft.blocks.splice(index, 0, nouveauBloc(kind, draft.groups ?? []));
+    }, index);
+  };
+
   const removeBlock = (bi: number) =>
-    updatePlan((draft) => {
+    editBlocks(draft => {
       draft.blocks.splice(bi, 1);
     });
 
@@ -644,6 +656,9 @@ export default function SessionBuilder({
   // dépendants : résultat serveur, picker, erreur d'import.
   const applyPlan = (p: SessionPlan) => {
     setPlan(clonePlan(p));
+    setBlockKeys(p.blocks.map(() => nextBlockKey.current--));
+    setInsertBefore(null);
+    setDestination("");
     setSavedAccountPlan(null);
     setPropResult(null);
     setServerCheck(null);
@@ -1144,21 +1159,30 @@ export default function SessionBuilder({
 
       <section className="seance-blocks">
         <h2>Blocs de la séance</h2>
-        <ol className="timeline">
+        <ol className="timeline" ref={timeline}>
           {plan.blocks.map((b, bi) => (
-            <li className="seance-block" key={bi}>
+            <li className="seance-block" key={blockKeys[bi] ?? bi}>
+              <button
+                type="button"
+                className="insert-block-btn"
+                aria-label={"Insérer un bloc avant " + (b.label || KIND_LABELS[b.kind]) + " (bloc " + (bi + 1) + ")"}
+                aria-haspopup="dialog"
+                onClick={() => setInsertBefore(bi)}
+              >
+                <span aria-hidden="true">+</span> Insérer un bloc
+              </button>
               <details>
                 <summary>{bi + 1}. {b.label || KIND_LABELS[b.kind]} · {b.duration_min == null ? "Durée à préciser" : b.duration_min + " min"}</summary>
               <div className="check-actions">
-                <button disabled={bi === 0} onClick={() => updatePlan(d => {
+                <button disabled={bi === 0} onClick={() => editBlocks(d => {
                   const [moved] = d.blocks.splice(bi, 1);
                   d.blocks.splice(bi - 1, 0, moved);
                 })}>Monter</button>
-                <button disabled={bi + 1 === plan.blocks.length} onClick={() => updatePlan(d => {
+                <button disabled={bi + 1 === plan.blocks.length} onClick={() => editBlocks(d => {
                   const [moved] = d.blocks.splice(bi, 1);
                   d.blocks.splice(bi + 1, 0, moved);
                 })}>Descendre</button>
-                <button onClick={() => updatePlan(d => {
+                <button onClick={() => editBlocks(d => {
                   d.blocks.splice(bi + 1, 0, structuredClone(d.blocks[bi]));
                 })}>Dupliquer le bloc</button>
               </div>
@@ -1419,8 +1443,8 @@ export default function SessionBuilder({
 
         <h3 className="add-block-title">Ajouter un bloc</h3>
         <div className="add-block-row">
-          {(Object.keys(KIND_LABELS) as SessionPlan["blocks"][number]["kind"][]).map((k) => (
-            <button key={k} className="add-block-btn" onClick={() => addBlock(k)}>
+          {blockKinds.map((k) => (
+            <button key={k} className="add-block-btn" onClick={() => addBlock(k, plan.blocks.length)}>
               + {KIND_LABELS[k]}
             </button>
           ))}
@@ -1651,6 +1675,21 @@ export default function SessionBuilder({
           </p>
         )}
       </section>
+
+      {insertBefore !== null && plan.blocks[insertBefore] && (
+        <Sheet title="Insérer un bloc" onClose={() => setInsertBefore(null)}>
+          <p className="insert-block-target">
+            Avant <strong>{insertBefore + 1}. {plan.blocks[insertBefore].label || KIND_LABELS[plan.blocks[insertBefore].kind]}</strong>
+          </p>
+          <div className="insert-block-options">
+            {blockKinds.map(kind => (
+              <button type="button" key={kind} onClick={() => addBlock(kind, insertBefore)}>
+                {KIND_LABELS[kind]} <span aria-hidden="true">+</span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
 
       {picker && (
         <ExercisePicker

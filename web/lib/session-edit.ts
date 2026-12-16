@@ -1,5 +1,29 @@
 import { copierAtelier } from "./ateliers";
-import type { AtelierPerso, SessionBlock, SessionRound, SessionSlot } from "./types";
+import { KIND_LABELS } from "./session";
+import type { AtelierPerso, BlockKind, SessionBlock, SessionGroup, SessionRound, SessionSlot } from "./types";
+
+export function nouveauBloc(kind: BlockKind, groups: SessionGroup[]): SessionBlock {
+  const block: SessionBlock = {
+    kind,
+    label: KIND_LABELS[kind] ?? kind,
+    duration_min: 10,
+    variant_ids: [],
+  };
+  if (kind === "WORKSHOPS") {
+    block.rounds = [
+      {
+        work_min: 10,
+        transition_min: 0,
+        assignments: groups.map((g, i) => ({
+          group_id: g.id,
+          station_id: `station-${i + 1}`,
+          variant_id: null,
+        })),
+      },
+    ];
+  }
+  return block;
+}
 
 export type ExerciseTarget =
   | { kind: "slot"; blockIndex: number; roundIndex: number; slotIndex: number }

@@ -8,6 +8,8 @@ Depuis « Nouvelle séance », l’éducateur ouvre une trame U8 préremplie. Il
 
 Afficher une chronologie verticale sur téléphone. Chaque bloc s’ouvre pour régler ses paramètres. L’éducateur peut ajouter, déplacer, dupliquer ou retirer un bloc. Depuis les ateliers, il peut ouvrir la fiche, accéder au média, choisir une activité et renseigner les réglages de séance.
 
+À la création d’une séance, touchez « Insérer un bloc » juste au-dessus du bloc voulu, puis choisissez l’un des cinq types. Le nouveau bloc s’ouvre à cet endroit sans modifier les autres. Vous pouvez aussi ajouter un bloc en fin de séance.
+
 | Bloc | À régler selon le besoin |
 | --- | --- |
 | Opposition | Durée, groupes ou équipes, organisation et consigne choisie par l’éducateur. |
