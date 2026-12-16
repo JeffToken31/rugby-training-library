@@ -20,6 +20,14 @@ Un bloc d’opposition se prépare avec sa durée et sa consigne. Il ne figure p
 
 Chaque rotation d’ateliers peut avoir son propre coach. Ajouter une rotation crée une affectation de coach vide. Le responsable renseigné au niveau du bloc dans une ancienne séance conserve ce rôle. Les coachs de rotation figurent dans la vue terrain, le PDF et le récapitulatif.
 
+## Créer un atelier en préparant la séance
+
+Toucher une station ou « Choisir ou créer un atelier » dans un bloc simple, puis « + Créer un atelier ». Seul le nom est obligatoire. L’objectif, l’organisation, le déroulement, les consignes et le matériel sont facultatifs. Le temps reste celui du bloc ou de la rotation.
+
+« Garder aussi pour l’équipe » ajoute une fiche réutilisable par les coachs de l’équipe. Décocher cette case pour garder l’atelier dans la seule séance. Avec plusieurs équipes et sans équipe rattachée, sélectionner celle qui doit recevoir la fiche. Les fiches de l’équipe apparaissent avant le catalogue et utilisent la même recherche. Ne pas saisir de données de joueurs dans ces fiches.
+
+La séance garde une copie de chaque atelier. Toucher une station puis « Adapter » pour la modifier dans cette séance, sur un tour ou sur toute la station. Le PDF garde les titres et la vue terrain reprend les détails renseignés.
+
 ## Trame et calcul du temps
 
 Sur un créneau de **90 minutes**, proposer **20 min d’opposition**, **20 min pour le bloc des deux ateliers en rotation**, puis **30 min d’opposition**. L’écran affiche **70 min planifiées**, **20 min de marge** et **50 min d’opposition**. Les valeurs suivent le [modèle U8 indicatif](PRODUCT_SCOPE.md#préparer-une-séance-u8).

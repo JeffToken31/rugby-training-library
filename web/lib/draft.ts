@@ -1,3 +1,4 @@
+import { atelierValide } from "./ateliers";
 import type { SessionPlan } from "./types";
 
 const LEGACY_KEY = "rtrl-seance-draft-v1";
@@ -34,11 +35,14 @@ function isPlan(p: unknown): p is SessionPlan {
         !optionalText(block.coach) || !(block.duration_min === null || typeof block.duration_min === "number")) return false;
     // La trame historique omet variant_ids sur les blocs de rotations.
     if (!(block.kind === "WORKSHOPS" && block.variant_ids == null) && !stringList(block.variant_ids)) return false;
+    if (block.ateliers !== undefined && (!Array.isArray(block.ateliers) ||
+        !block.ateliers.every(atelierValide))) return false;
     if (block.rounds == null) return true;
     return Array.isArray(block.rounds) && block.rounds.every(round => round && optionalText(round.coach) &&
       typeof round.work_min === "number" && typeof round.transition_min === "number" &&
       Array.isArray(round.assignments) && round.assignments.every(slot => slot &&
-        typeof slot.station_id === "string" && typeof slot.group_id === "string" && optionalText(slot.variant_id)));
+        typeof slot.station_id === "string" && typeof slot.group_id === "string" && optionalText(slot.variant_id) &&
+        (slot.atelier === undefined || (slot.variant_id === null && atelierValide(slot.atelier)))));
   });
 }
 

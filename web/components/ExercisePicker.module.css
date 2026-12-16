@@ -1,0 +1,30 @@
+.sheet { overflow-wrap: anywhere; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stack select, .stack textarea { font: inherit; color: inherit; }
+.stack option { background: var(--bg); color: var(--ink); }
+.stack textarea { padding: 10px 12px; resize: vertical; }
+.stack input[type="search"] { margin-top: 0; }
+.stack button { white-space: normal; overflow-wrap: anywhere; }
+.stack button:disabled { opacity: .6; }
+.stack h3 { margin: 0; font-size: 16px; }
+.stack summary { cursor: pointer; min-height: 44px; padding: 11px 0; font-size: 14px; font-weight: 650; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.heading button { font-size: 14px; }
+.details, .teamItem { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.details { padding: 0 12px; }
+.details[open] { padding-bottom: 12px; }
+.details summary span, .library h3 span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.details summary span { margin-left: 6px; }
+.library, .sharing { padding: 12px; background: var(--accent-soft); border-radius: var(--radius); }
+.library { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.library h3 span { display: block; margin-top: 2px; }
+.teamItem button { border: none; }
+.teamItem details { margin: 0 12px; border-top: 1px solid var(--line); }
+.teamItem p, .hint, .error { margin: 0; font-size: 14px; color: var(--ink-2); }
+.teamItem p { white-space: pre-line; margin: 0 0 10px; }
+.excerpt { font-size: 14px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sharing { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; cursor: pointer; }
+.sharing input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.sharing strong, .sharing small { display: block; }
+.sharing small { color: var(--ink-2); margin-top: 4px; font-size: 13px; }
+.error { color: var(--badge-red-t); background: var(--badge-red-b); padding: 10px; border-radius: var(--radius); }

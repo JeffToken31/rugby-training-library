@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { RUBRIQUES_ATELIER } from "../lib/ateliers";
 import { fetchFiche } from "../lib/api";
 import { download } from "../lib/share";
 import { atelierIdsDuPlan, terrainDuPlan, type FicheTerrain } from "../lib/terrain";
@@ -46,6 +47,16 @@ function Feuille({ fiche }: { fiche: FicheTerrain }) {
         <ul>{r.affectations.map((ligne, ai) => <li key={ai}>{ligne}</li>)}</ul>
       </div>)}
       {b.ateliers.map((a, ai) => <div key={ai}><h4>{a.titre}</h4><p>{a.consigne}</p></div>)}
+      {b.ateliersPerso.map((a, ai) => {
+        const rubriques = RUBRIQUES_ATELIER.filter(({ key }) => a[key]);
+        if (b.rotations.length && !rubriques.length) return null;
+        return <div key={ai}>
+          <h4>{a.titre}</h4>
+          {rubriques.map(({ key, label }) => (
+            <p key={key} style={{ whiteSpace: "pre-line" }}><strong>{label}</strong> · {a[key]}</p>
+          ))}
+        </div>;
+      })}
     </details>)}
   </article>;
 }

@@ -1,7 +1,8 @@
 import { strict as assert } from "node:assert";
 import type { Proposition } from "../lib/auth";
+import { parseImport } from "../lib/draft";
 import { recapTextePlan } from "../lib/share";
-import { modelePartage, terrainDuPlan } from "../lib/terrain";
+import { atelierIdsDuPlan, modelePartage, terrainDuPlan } from "../lib/terrain";
 import { minutageDerivee } from "../lib/session";
 import type { Fiche, SessionPlan } from "../lib/types";
 
@@ -87,4 +88,62 @@ export function testerTerrain() {
     "Les Lynx → station 1 · 1+1 contre 1",
     "Groupe B → station 2 · Circulation — variante éducateur",
   ]);
+
+  // Les fiches locales n'entraînent aucun chargement depuis le catalogue.
+  const atelier = {
+    titre: "1+1 contre 1 — parcours de " + enfant,
+    objectif: "Soutenir " + enfant,
+    organisation: "2 couloirs",
+    deroulement: "Départ à gauche\nPuis à droite",
+    consignes: "Se replacer après " + enfant,
+    materiel: "Plots de TestAbsent",
+    id: "identifiant-prive",
+  };
+  const libre: SessionPlan = {
+    ...planPdf,
+    absents: ["TestAbsent"],
+    blocks: [
+      {
+        ...planPdf.blocks[0],
+        rounds: ["g1", "g2"].map(group_id => ({
+          work_min: 5, transition_min: 0,
+          assignments: [{ group_id, station_id: "1", variant_id: null, atelier: { ...atelier } }],
+        })),
+      },
+      { kind: "JEU", label: "Jeu", duration_min: 5, variant_ids: ["ex"],
+        ateliers: [{ titre: "Les îles" }, { titre: "Relais", materiel: enfant }] },
+    ],
+  };
+  assert.deepEqual(atelierIdsDuPlan(libre), ["ex"]);
+  const terrain = terrainDuPlan(libre, fiches, "Terrain", undefined, { titresCourts: true });
+  assert.equal(terrain.blocs[0].ateliersPerso.length, 1);
+  assert.deepEqual(terrain.blocs[0].rotations.map(r => r.affectations[0]), [
+    "Groupe A → station 1 · 1+1 contre 1 — parcours de joueur",
+    "Groupe B → station 1 · 1+1 contre 1 — parcours de joueur",
+  ]);
+  assert.deepEqual(terrain.blocs[0].ateliersPerso[0], {
+    titre: "1+1 contre 1 — parcours de joueur",
+    objectif: "Soutenir joueur", organisation: "2 couloirs",
+    deroulement: atelier.deroulement, consignes: "Se replacer après joueur", materiel: "Plots de joueur",
+  });
+  assert.deepEqual(terrain.blocs[1].ateliersPerso, [{ titre: "Les îles" }, { titre: "Relais", materiel: "joueur" }]);
+  assert.equal(terrain.blocs[1].ateliers[0].titre, "Les portes");
+  const copie = modelePartage(libre, 9);
+  assert.deepEqual(copie.blocks[0].rounds?.[1].assignments[0].atelier, terrain.blocs[0].ateliersPerso[0]);
+  assert.deepEqual(copie.blocks[1].ateliers, terrain.blocs[1].ateliersPerso);
+  for (const sortie of [terrain, copie]) {
+    assert.doesNotMatch(JSON.stringify(sortie), /Nom de test|TestAbsent|identifiant-prive/);
+  }
+  assert.equal(libre.blocks[0].rounds?.[0].assignments[0].atelier?.titre, atelier.titre);
+  libre.blocks[0].rounds![1].assignments[0].atelier!.consignes = "Autre version";
+  assert.equal(terrainDuPlan(libre, fiches).blocs[0].ateliersPerso.length, 2);
+
+  const limite: SessionPlan = {
+    ...libre, absents: ["Zed"],
+    blocks: [{ kind: "JEU", label: "Jeu", duration_min: 5, variant_ids: [],
+      ateliers: [{ titre: enfant }, { titre: "Zed" + "x".repeat(97) }] }],
+  };
+  const reprise = parseImport(JSON.stringify(modelePartage(limite, 10)));
+  assert.equal(reprise?.blocks[0].ateliers?.[0].titre, "joueur");
+  assert.equal(reprise?.blocks[0].ateliers?.[1].titre, "joueur" + "x".repeat(97));
 }

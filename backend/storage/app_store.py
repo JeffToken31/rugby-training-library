@@ -95,6 +95,7 @@ from backend.storage.coaches import CoachStoreMixin
 from backend.storage.drafts import DraftStoreMixin
 from backend.storage.teams import TeamStoreMixin
 from backend.storage.club import ClubStoreMixin
+from backend.storage.workshops import WorkshopStoreMixin
 
 
 class AppStore(
@@ -104,11 +105,12 @@ class AppStore(
     DraftStoreMixin,
     TeamStoreMixin,
     ClubStoreMixin,
+    WorkshopStoreMixin,
 ):
     """Accès à la base d'état ; ouverte et fermée par requête.
 
     Compose le socle (`BaseStore` : connexion, schéma, migrations, clé de
     session) et les mixins de persistance par domaine (`AccountStoreMixin`,
     `CoachStoreMixin`, `DraftStoreMixin`, `TeamStoreMixin`,
-    `ClubStoreMixin`). L'API publique est inchangée par la réorganisation.
+    `ClubStoreMixin`, `WorkshopStoreMixin`).
     """

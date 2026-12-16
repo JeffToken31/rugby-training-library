@@ -4,6 +4,7 @@ import {
   clearAccountDrafts, duplicateSession, listDrafts, loadDraft, newSession,
   parseImport, recoverLegacyDraft, saveDraft,
 } from "../lib/draft";
+import { bibliothequesPourSeance } from "../lib/ateliers";
 import { assignExercise, nextRotation } from "../lib/session-edit";
 import type { SessionPlan } from "../lib/types";
 
@@ -76,6 +77,54 @@ export function testDrafts() {
     assert.deepEqual(next.assignments.map(x => x.station_id), ["2", "1"]);
     assert.equal(next.assignments[1].variant_id, "exception");
     assert.deepEqual(next.assignments.map(x => x.group_id), ["A", "B"]);
+    const atelier = { id: "interne", titre: "  Relais  ", consignes: " Regarder " };
+    const station = rounds[0].assignments[0];
+    station.coach = "Coach 1";
+    station.titre = "Ancienne variante";
+    station.provenance = "variante du club";
+    station.reglages = "anciens réglages";
+    assignExercise(block, target, atelier, "station");
+    assert.equal(station.variant_id, null);
+    assert.deepEqual(station.atelier, { titre: "Relais", consignes: "Regarder" });
+    assert.equal(station.titre, undefined);
+    assert.equal(station.reglages, undefined);
+    assert.equal(station.provenance, undefined);
+    assert.equal(station.coach, "Coach 1");
+    assert.deepEqual(rounds[1].assignments[1].atelier, station.atelier);
+    assert.notEqual(rounds[1].assignments[1].atelier, station.atelier);
+    const rotation = nextRotation(rounds[0]);
+    assert.deepEqual(rotation.assignments[1].atelier, station.atelier);
+    assert.equal(rotation.assignments[0].atelier, undefined);
+    assert.equal(rotation.assignments[0].coach, "Coach 1");
+    assignExercise(block, target, { titre: "Exception" }, "round");
+    assert.equal(rounds[1].assignments[1].atelier?.titre, "Relais");
+    assert.equal(station.atelier?.titre, "Exception");
+    assert.ok(saveDraft(first, "compte-a"));
+    assert.deepEqual(loadDraft("compte-a", first.id)?.plan, first);
+    assert.deepEqual(duplicateSession(first).blocks, first.blocks);
+    assignExercise(block, target, "fiche-test", "station");
+    assert.equal(station.atelier, undefined);
+    assert.equal(rounds[1].assignments[1].atelier, undefined);
+
+    const jeu = { ...opposition, kind: "JEU" as const, variant_ids: [] as string[] };
+    const simple = { kind: "block" as const, blockIndex: 0 };
+    assignExercise(opposition, simple, atelier, "round");
+    assert.equal(opposition.ateliers, undefined);
+    assignExercise(jeu, simple, atelier, "round");
+    assert.deepEqual(jeu.ateliers, [{ titre: "Relais", consignes: "Regarder" }]);
+    assert.deepEqual(jeu.variant_ids, []);
+    first.blocks.push(jeu);
+    assert.deepEqual(parseImport(JSON.stringify(first)), first);
+    assert.equal(parseImport(JSON.stringify({...first, blocks: [{ ...jeu, ateliers: [{ titre: 3 }] }]})), null);
+
+    const bleu = { id: "1", equipe_id: "b", nom: "Bleus", categorie: "U8" };
+    const rouge = { ...bleu, id: "2", equipe_id: "r", nom: "Rouges" };
+    const equipe = { id: "b", nom: "Bleus", club: "Test", categorie: "U8", effectif: null };
+    assert.deepEqual(bibliothequesPourSeance([bleu, rouge], equipe, "Test"), [bleu]);
+    assert.deepEqual(bibliothequesPourSeance([bleu], equipe, "Autre club"), []);
+    assert.deepEqual(bibliothequesPourSeance([rouge], equipe, "Test"), []);
+    assert.deepEqual(bibliothequesPourSeance([bleu], {...equipe, nom: "Verts"}, "Test"), []);
+    assert.deepEqual(bibliothequesPourSeance([bleu, rouge], null, "Test"), [bleu, rouge]);
     assert.deepEqual((JSON.parse(raw) as SessionPlan).blocks, template.blocks);
   } finally {
     if (old) Object.defineProperty(globalThis, "window", old);

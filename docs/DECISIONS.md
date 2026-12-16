@@ -1,5 +1,13 @@
 # Décisions produit
 
+## 2026-12-16 — Ateliers créés en séance
+
+Les fiches créées par les coachs sont stockées dans la base applicative, séparément du catalogue de référence. Une séance en conserve une copie autonome, sans identifiant de bibliothèque. Les brouillons et les propositions restent propres à chaque compte.
+
+Comme les équipes V1 sont locales au compte, la bibliothèque commune est identifiée par le club du compte, la catégorie de l’équipe et son nom normalisé (casse et espaces). Les équipes portant un autre club explicite et les doublons ambigus sur le compte sont exclus. Un changement de nom ou de catégorie peut changer la bibliothèque proposée. Les anciennes séances gardent leur copie.
+
+Un coach sans équipe enregistrée dans sa catégorie retrouve la bibliothèque déjà alimentée si son club ne compte qu’une équipe dans cette catégorie. Sinon, il doit enregistrer son équipe sous le même nom et dans la même catégorie. Ce partage ne transmet ni groupes ni joueurs. Les rattachements restent déclaratifs en V1, sans vérification de l’appartenance au club.
+
 ## 2026-12-08 — Retouche PDF après recette éducateur
 
 **Qui encadre quel groupe.** La fiche PDF et son aperçu emploient, pour chaque opposition et chaque rotation, le **nom enregistré du groupe**, résolu par identifiant — le même libellé qu'à l'encart des effectifs. Repli « Groupe A/B » pour les anciennes séances sans nom, « Groupe à préciser » pour une référence introuvable. Les deux variantes du club sont présentées sous leur **titre court** (« 1+1 contre 1 », « Plaquage 1 contre 1 ») ; le détail qui suit le tiret reste dans la séance et les autres intitulés personnalisés — tiret compris — sont préservés. La vue terrain, le modèle JSON réutilisable et les autres vues gardent leurs règles.

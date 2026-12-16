@@ -1250,6 +1250,19 @@ input {
   color: var(--accent);
 }
 
+.slot-change {
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.slot-exercise, .assigned-chip.custom-chip {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  white-space: normal;
+}
+
 .slot-exercise {
   font-size: 14px;
   color: var(--ink-2);

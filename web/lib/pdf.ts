@@ -6,13 +6,8 @@
 // navigator.share. Zéro changement Python, zéro nouvel endpoint : le contenu
 // est déjà servi par les API existantes (proposition + fiches).
 //
-// Le contenu est une VUE du snapshot immuable de la proposition (D1 lot 5) :
-// titre, minutage, blocs et, pour chaque atelier référencé, ses rubriques
-// documentées. L'état (ex. INCOMPLETE) et la provenance restent lisibles —
-// le PDF affiche, il n'autorise rien.
-//
-// Aucune donnée personnelle d'enfant : une séance parle d'exercices et de
-// durées, pas de noms de joueurs.
+// La fiche reprend la proposition enregistrée, avec les prénoms des groupes.
+// Les descriptions des ateliers restent dans la vue terrain.
 
 import type { ConseilCoach, Fiche, FieldEntry } from "./types";
 import type { Moi, Proposition } from "./auth";
@@ -177,6 +172,10 @@ function buildSheet(
         terr.appendChild(rel);
       }
       block.appendChild(terr);
+    }
+    // Les rotations mentionnent déjà leurs ateliers sur chaque ligne de groupe.
+    if (!b.rotations.length && b.ateliersPerso.length) {
+      block.appendChild(el("p", "pdf-affectation", b.ateliersPerso.map(a => a.titre).join(" · ")));
     }
     for (const rotation of b.rotations) {
       block.appendChild(el("h4", "pdf-rotations", rotation.titre));

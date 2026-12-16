@@ -1,5 +1,4 @@
-import Sheet from "./Sheet";
-import ExerciseMedia from "./ExerciseMedia";
+import ExercisePicker from "./ExercisePicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, InputHTMLAttributes } from "react";
 import type {
@@ -41,18 +40,10 @@ import {
   roundRobinJoueurs,
 } from "../lib/equipes";
 import type { PrefillPayload } from "../lib/prefill";
-import { selectCards } from "../lib/filter";
-import { BADGE_LABELS, cardDurationLabel } from "../lib/format";
 import { etatParIdDe, KIND_LABELS, validerLocale } from "../lib/session";
 
 import { assignExercise, nextRotation } from "../lib/session-edit";
-import type { ExerciseTarget as PickerTarget } from "../lib/session-edit";
-
-const BADGE_CLASS: Record<string, string> = {
-  INCOMPLETE: "badge-red",
-  PROPOSED_OBJECTIVE: "badge-amber",
-  REPORTED_OBSERVATION: "badge-slate",
-};
+import type { ExerciseChoice, ExerciseTarget as PickerTarget } from "../lib/session-edit";
 
 function clonePlan(plan: SessionPlan): SessionPlan {
   return structuredClone(plan);
@@ -130,7 +121,6 @@ export default function SessionBuilder({
   const [plan, setPlan] = useState<SessionPlan | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
-  const [pickerQuery, setPickerQuery] = useState("");
   const [serverCheck, setServerCheck] = useState<SeanceCheck | null>(null);
   const [serverTime, setServerTime] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -143,7 +133,6 @@ export default function SessionBuilder({
   const login = moi?.login ?? null;
   const [saveError, setSaveError] = useState(false);
   const [savedAccountPlan, setSavedAccountPlan] = useState<SessionPlan | null>(null);
-  const [assignmentScope, setAssignmentScope] = useState<"station" | "round">("station");
   const [destination, setDestination] = useState("");
   const [linkedCard, setLinkedCard] = useState<Card | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -718,21 +707,11 @@ export default function SessionBuilder({
         avertissements: localCheck.avertissements,
       });
 
-  const pickForTarget = (id: string, target: PickerTarget, scope: "station" | "round") => {
-    updatePlan(d => assignExercise(d.blocks[target.blockIndex], target, id, scope));
+  const pickForTarget = (choice: ExerciseChoice, target: PickerTarget, scope: "station" | "round") => {
+    updatePlan(d => assignExercise(d.blocks[target.blockIndex], target, choice, scope));
     setPicker(null);
-    setPickerQuery("");
     setActionMsg("Atelier ajouté à la séance.");
   };
-
-  const openPicker = (target: PickerTarget) => {
-    setPicker(target);
-    setAssignmentScope("station");
-  };
-
-  const pickerResults = picker
-    ? selectCards(cards, { tags: view?.tag_taxonomy.tags, query: pickerQuery, includeIncomplete: true })
-    : [];
 
   // --- Lot 4 : reprise / export / import / effacement du brouillon. ---
 
@@ -749,7 +728,6 @@ export default function SessionBuilder({
     setServerTime(null);
     setServerError(null);
     setPicker(null);
-    setPickerQuery("");
   };
 
   const openNewSession = () => {
@@ -1363,7 +1341,7 @@ export default function SessionBuilder({
                           <button
                             className="slot-pick"
                             onClick={() =>
-                              openPicker({ kind: "slot", blockIndex: bi, roundIndex: ri, slotIndex: si })
+                              setPicker({ kind: "slot", blockIndex: bi, roundIndex: ri, slotIndex: si })
                             }
                           >
                             <span className="slot-who">
@@ -1372,10 +1350,11 @@ export default function SessionBuilder({
                             <span className="slot-exercise">
                               {s.variant_id
                                 ? cardById[s.variant_id]?.title ?? s.variant_id
-                                : s.titre
-                                  ? s.titre
-                                  : "Choisir un exercice…"}
+                                : s.atelier?.titre || s.titre || "Choisir ou créer un atelier…"}
                             </span>
+                            {(s.variant_id || s.atelier || s.titre) && (
+                              <span className="slot-change">Changer ou créer un atelier</span>
+                            )}
                           </button>
                           {(moi || s.coach) && (
                             <CoachSelect
@@ -1475,8 +1454,15 @@ export default function SessionBuilder({
                       </div>
                     </>
                   )}
-                  {b.variant_ids.length > 0 && (
+                  {(b.variant_ids.length > 0 || !!b.ateliers?.length) && (
                     <div className="assigned-row">
+                      {b.ateliers?.map((atelier, i) => (
+                        <button className="chip assigned-chip custom-chip" key={"atelier-" + i}
+                          aria-label={"Retirer " + atelier.titre + " de ce bloc"}
+                          onClick={() => updatePlan(d => { d.blocks[bi].ateliers!.splice(i, 1); })}>
+                          {atelier.titre} <span className="chip-x">×</span>
+                        </button>
+                      ))}
                       {b.variant_ids.map((id, i) => (
                         <button
                           className="chip assigned-chip"
@@ -1494,8 +1480,8 @@ export default function SessionBuilder({
                     </div>
                   )}
                   {b.kind !== "OPPOSITION" && (
-                    <button className="add-round-btn" onClick={() => openPicker({ kind: "block", blockIndex: bi })}>
-                      + Exercice
+                    <button className="add-round-btn" onClick={() => setPicker({ kind: "block", blockIndex: bi })}>
+                      + Choisir ou créer un atelier
                     </button>
                   )}
                 </div>
@@ -1741,50 +1727,18 @@ export default function SessionBuilder({
       </section>
 
       {picker && (
-        <Sheet title="Choisir un exercice" onClose={() => setPicker(null)}>
-            {picker.kind === "slot" && (
-              <label className="field">Appliquer le choix à
-                <select className="select-input" value={assignmentScope}
-                  onChange={e => setAssignmentScope(e.target.value as "station" | "round")}>
-                  <option value="station">Cette station, toutes les rotations</option>
-                  <option value="round">Cette rotation uniquement</option>
-                </select>
-              </label>
-            )}
-            {onBrowseExercises && <button className="filters-btn" onClick={() => {
-              const target = picker;
-              setPicker(null);
-              onBrowseExercises(card => pickForTarget(card.id, target, assignmentScope));
-            }}>Parcourir les fiches et les filtres</button>}
-            <input
-              className="search-input"
-              type="search"
-              placeholder="Rechercher (titre, résumé, titre original)…"
-              aria-label="Rechercher un exercice"
-              value={pickerQuery}
-              onChange={(e) => setPickerQuery(e.target.value)}
-            />
-            <div className="picker-list">
-              {pickerResults.length === 0 && <p className="picker-empty">Aucun exercice ne correspond.</p>}
-              {pickerResults.map((c) => (
-                <div className="picker-item" key={c.id}>
-                  <button
-                    className="picker-row"
-                    onClick={() => pickForTarget(c.id, picker, assignmentScope)}
-                  >
-                    <span className="card-title">{c.title}</span>
-                    <span className="picker-meta">
-                      {BADGE_LABELS[c.state] && (
-                        <span className={"badge " + BADGE_CLASS[c.state]}>{BADGE_LABELS[c.state]}</span>
-                      )}
-                      {cardDurationLabel(c.planning_min_seconds, c.planning_max_seconds, c.duration_status)}
-                    </span>
-                  </button>
-                  <ExerciseMedia card={c} compact />
-                </div>
-              ))}
-            </div>
-        </Sheet>
+        <ExercisePicker
+          view={view}
+          moi={moi}
+          team={plan.team}
+          rotation={picker.kind === "slot"}
+          current={picker.kind === "slot"
+            ? plan.blocks[picker.blockIndex].rounds?.[picker.roundIndex].assignments[picker.slotIndex].atelier
+            : undefined}
+          onClose={() => setPicker(null)}
+          onPick={(choice, scope) => pickForTarget(choice, picker, scope)}
+          onBrowse={onBrowseExercises}
+        />
       )}
 
     </div>

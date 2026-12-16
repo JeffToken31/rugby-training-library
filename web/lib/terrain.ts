@@ -1,6 +1,7 @@
+import { copierAtelier } from "./ateliers";
 import { ORIGIN_LABELS } from "./format";
 import { KIND_LABELS, minutageDerivee } from "./session";
-import type { Fiche, MinutageDerivee, SessionBlock, SessionPlan } from "./types";
+import type { AtelierPerso, Fiche, MinutageDerivee, SessionBlock, SessionPlan } from "./types";
 
 export function atelierIdsDuBloc(block: SessionBlock): string[] {
   return [...new Set([
@@ -41,12 +42,31 @@ function titreCourtClub(titre: string): string {
 // Les noms et les identifiants libres des groupes/stations ne quittent pas
 // l'éditeur. Masquer aussi un nom de la liste de joueurs recopié dans un titre.
 export function anonymiser(plan: SessionPlan) {
-  const names = [...new Set(plan.groups.flatMap((group) => group.joueurs ?? []))]
-    .filter((name) => name.trim()).sort((a, b) => b.length - a.length);
+  const joueurs = plan.groups.flatMap((group) => group.joueurs ?? []);
+  const names = [...new Set(joueurs.concat(plan.absents ?? []))]
+    .filter((name) => typeof name === "string" && name.trim()).sort((a, b) => b.length - a.length);
   const patterns = names.map((name) => new RegExp(
     name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), "giu"
   ));
   return (value: string) => patterns.reduce((s, pattern) => s.replace(pattern, "joueur"), value);
+}
+
+// Plusieurs groupes passent à la même station. Une seule fiche par contenu,
+// mais deux versions différentes d’un même atelier restent consultables.
+function ateliersDuCoach(block: SessionBlock, clean: (texte: string) => string) {
+  const ateliers = [...(block.ateliers ?? [])];
+  for (const tour of block.rounds ?? []) {
+    for (const slot of tour.assignments) {
+      if (!slot.variant_id && slot.atelier) ateliers.push(slot.atelier);
+    }
+  }
+  const vus = new Set<string>();
+  return ateliers.map(a => copierAtelier(a, clean)).filter(a => {
+    const cle = JSON.stringify(a);
+    if (vus.has(cle)) return false;
+    vus.add(cle);
+    return true;
+  });
 }
 
 function stationsDuBloc(block: SessionBlock) {
@@ -94,6 +114,7 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
         label: clean(block.label),
         duration_min: block.duration_min,
         variant_ids: [...(block.variant_ids ?? [])],
+        ateliers: block.ateliers?.map(a => copierAtelier(a, clean)),
         // Point 4 (2026-12-08) : les coachs (adultes) font partie du modèle
         // exporté/importé ; seuls les prénoms des enfants restent anonymisés.
         coach: block.coach ? clean(block.coach) : null,
@@ -113,6 +134,7 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
             group_id: groups.get(slot.group_id) ?? "",
             station_id: String(stations.get(slot.station_id) ?? ""),
             variant_id: slot.variant_id,
+            atelier: !slot.variant_id && slot.atelier ? copierAtelier(slot.atelier, clean) : undefined,
             coach: slot.coach ? clean(slot.coach) : null,
             titre: slot.titre ? clean(slot.titre) : null,
             provenance: slot.provenance ? clean(slot.provenance) : null,
@@ -184,11 +206,13 @@ export function terrainDuPlan(
             const groupe = groups.get(s.group_id) ?? "Groupe à préciser";
             const titre = s.variant_id
               ? fiches[s.variant_id]?.title ?? "Fiche indisponible"
+              : s.atelier ? clean(s.atelier.titre)
               : s.titre ? clean(opts.titresCourts ? titreCourtClub(s.titre) : s.titre) : "Atelier à choisir";
             return groupe + " → " + (station ? "station " + station : "station à préciser") + " · " + titre +
               (s.coach ? " · Coach : " + clean(s.coach) : "");
           }),
         })),
+        ateliersPerso: ateliersDuCoach(block, clean),
         ateliers: atelierIdsDuBloc(block).map((id) => {
           const fiche = fiches[id];
           const entry = fiche?.fields.instructions;

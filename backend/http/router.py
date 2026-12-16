@@ -56,6 +56,9 @@ Routes :
                                 rattachés facultatifs — tailles flexibles) ;
                                 PUT = mise à jour complète ; 404, pas 403,
                                 sur les équipes d'autrui (C1)
+  GET /api/ateliers-equipe    → bibliothèques accessibles au coach
+  GET|POST
+     /api/ateliers-equipe/<id> → ateliers de la bibliothèque de l’équipe
   GET /api/conseils           → conseils coach (data/coach-cues.json, lu à
                                 chaque requête ; fichier absent →
                                 {"records": []} — le contenu s'ajoute sans
@@ -73,7 +76,7 @@ from http import HTTPStatus
 from urllib.parse import parse_qs, unquote
 
 from backend import catalogue
-from backend.http import accounts, sessions, teams
+from backend.http import accounts, sessions, teams, workshops
 from backend.http.protocol import error, json_response, static_response
 
 
@@ -161,6 +164,7 @@ _ROUTES = [
     (_prefix, "/api/joueurs", None, teams.route_joueurs),
     (_exact, "/api/clubs", {"GET"}, _handle_clubs),
     (_prefix, "/api/equipes", None, teams.route_equipes),
+    (_prefix, "/api/ateliers-equipe", {"GET", "POST"}, workshops.route_ateliers),
     (_exact, "/api/conseils", {"GET"}, _handle_conseils),
 ]
 

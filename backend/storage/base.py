@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS equipes (
     saved_at TEXT NOT NULL,
     PRIMARY KEY (compte_id, id)
 );
+-- Les ateliers communs ne contiennent ni effectif ni copie de la séance.
+CREATE TABLE IF NOT EXISTS ateliers_equipe (
+    id TEXT PRIMARY KEY NOT NULL,
+    club TEXT NOT NULL,
+    categorie TEXT NOT NULL,
+    equipe TEXT NOT NULL,
+    fiche_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ateliers_equipe_portee
+    ON ateliers_equipe (club, categorie, equipe);
 CREATE TABLE IF NOT EXISTS coachs (
     id TEXT NOT NULL,
     compte_id INTEGER NOT NULL,

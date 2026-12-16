@@ -246,7 +246,18 @@ export interface SessionGroup {
   joueurs?: string[];
 }
 
+/** Une copie autonome dans la séance, sans identifiant de bibliothèque. */
+export interface AtelierPerso {
+  titre: string;
+  objectif?: string;
+  organisation?: string;
+  deroulement?: string;
+  consignes?: string;
+  materiel?: string;
+}
+
 export interface SessionSlot {
+  atelier?: AtelierPerso;
   group_id: string;
   station_id: string;
   variant_id: string | null;
@@ -293,6 +304,8 @@ export interface SessionBlock {
   duration_min: number | null;
   variant_ids: string[];
   rounds?: SessionRound[];
+  /** Activités libres des blocs sans rotation. */
+  ateliers?: AtelierPerso[];
   // v1.1 (2026-11-24) : coach en charge de ce bloc/atelier — nom libre ou
   // login, optionnel (absent dans les snapshots antérieurs).
   coach?: string | null;

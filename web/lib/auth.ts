@@ -2,7 +2,7 @@
 // Miroir du contrat webapp.py / app_store.py. Le cookie de session est
 // HttpOnly : le navigateur l'envoie, le client ne le lit jamais.
 
-import type { Equipe, GroupeEquipe, MinutageDerivee, SessionPlan } from "./types";
+import type { AtelierPerso, Equipe, GroupeEquipe, MinutageDerivee, SessionPlan } from "./types";
 import { clearAccountDrafts, listDrafts } from "./draft";
 import { clearPrefill } from "./prefill";
 import type { ClubTheme } from "./theme";
@@ -264,6 +264,39 @@ export async function listerEquipes(): Promise<Equipe[]> {
   if (!res.ok) await erreurDe(res, "Impossible de charger vos équipes");
   const body = (await res.json()) as { equipes: Equipe[] };
   return body.equipes;
+}
+
+export interface BibliothequeEquipe {
+  id: string;
+  nom: string;
+  categorie: string | null;
+  equipe_id: string | null;
+}
+
+export type AtelierEquipe = AtelierPerso & { id: string };
+
+export async function listerBibliotheques(): Promise<BibliothequeEquipe[]> {
+  const res = await fetch("/api/ateliers-equipe", { cache: "no-store", signal: AbortSignal.timeout(6000) });
+  if (!res.ok) await erreurDe(res, "Impossible de charger les équipes");
+  return (await res.json()).bibliotheques;
+}
+
+export async function listerAteliers(id: string): Promise<AtelierEquipe[]> {
+  const res = await fetch("/api/ateliers-equipe/" + encodeURIComponent(id), { cache: "no-store", signal: AbortSignal.timeout(6000) });
+  if (!res.ok) await erreurDe(res, "Impossible de charger les ateliers de l’équipe");
+  return (await res.json()).ateliers;
+}
+
+export async function creerAtelier(id: string, atelier: AtelierPerso): Promise<AtelierEquipe> {
+  const res = await fetch("/api/ateliers-equipe/" + encodeURIComponent(id), {
+    method: "POST",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify(atelier),
+  });
+  if (!res.ok) await erreurDe(res, "Impossible d’enregistrer cet atelier pour l’équipe");
+  return res.json();
 }
 
 /** Magasin joueurs du club du compte appelant (lot P3, 2026-11-26) :
