@@ -1,5 +1,13 @@
 # Décisions produit
 
+## 2026-12-16 — Groupes par phase
+
+La séance conserve l’appel et les groupes principaux sans modifier l’équipe enregistrée. Chaque bloc hors pause peut avoir sa propre répartition. Elle doit conserver l’effectif présent et, si les joueurs sont nommés, inclure chaque présent une seule fois.
+
+Les ateliers gardent leurs rotations par défaut. Le circuit complet est proposé si les groupes sont plus nombreux que les rotations et si les rotations existantes, de même durée et sans transition, couvrent tout le bloc. Sa durée doit être divisible par le nombre de groupes en minutes entières.
+
+La fiche PDF indique les prénoms des présents dans les groupes principaux et détaille les répartitions adaptées dans les blocs concernés. Le modèle JSON conserve les effectifs et les affectations avec des groupes anonymes, sans prénoms ni liste d’absents.
+
 ## 2026-12-16 — Ateliers créés en séance
 
 Les fiches créées par les coachs sont stockées dans la base applicative, séparément du catalogue de référence. Une séance en conserve une copie autonome, sans identifiant de bibliothèque. Les brouillons et les propositions restent propres à chaque compte.

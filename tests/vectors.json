@@ -394,6 +394,312 @@
       },
       "etat": {"rc-pairs": "DOCUMENTED_CORE", "rc-two-one": "DOCUMENTED_CORE"},
       "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-quatre-ateliers-paralleles",
+      "plan": {
+        "duration_min": 70,
+        "creneau_min": 90,
+        "players": 20,
+        "groups": [{"id": "A", "players": 10}, {"id": "B", "players": 10}],
+        "blocks": [
+          {"kind": "OPPOSITION", "duration_min": 20, "terrains": [{"group_id": "A", "relays": []}, {"group_id": "B", "relays": []}]},
+          {"kind": "WORKSHOPS", "duration_min": 20, "groups": [{"id": "W", "players": 5}, {"id": "X", "players": 5}, {"id": "Y", "players": 5}, {"id": "Z", "players": 5}], "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "W", "station_id": "1", "variant_id": null}, {"group_id": "X", "station_id": "2", "variant_id": null}, {"group_id": "Y", "station_id": "3", "variant_id": null}, {"group_id": "Z", "station_id": "4", "variant_id": null}]},
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "X", "station_id": "1", "variant_id": null}, {"group_id": "Y", "station_id": "2", "variant_id": null}, {"group_id": "Z", "station_id": "3", "variant_id": null}, {"group_id": "W", "station_id": "4", "variant_id": null}]}
+          ]},
+          {"kind": "OPPOSITION", "duration_min": 30, "terrains": [{"group_id": "B", "relays": []}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 70, "marge_min": 20, "opposition_min": 50, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-atelier-ancien-groupe",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WORKSHOPS", "duration_min": 10, "groups": [{"id": "X", "players": 1}, {"id": "Y", "players": 1}], "rounds": [
+            {"work_min": 10, "transition_min": 0, "assignments": [{"group_id": "A", "station_id": "1", "variant_id": null}, {"group_id": "X", "station_id": "2", "variant_id": null}]}
+          ]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Chaque groupe doit être affecté une fois par rotation"], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-terrains-id-locaux",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 6,
+        "groups": [{"id": "A", "players": 3}, {"id": "B", "players": 3}],
+        "blocks": [
+          {"kind": "OPPOSITION", "duration_min": 10, "groups": [{"id": "X", "players": 6}], "terrains": [{"group_id": "X", "relays": []}, {"group_id": "A", "relays": []}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": true, "erreurs": [], "avertissements": ["Avertissement — Terrain 2 : groupe « A » inexistant, choix à revoir."], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 10, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-presents-et-places-sans-prenom",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 5,
+        "groups": [{"id": "A", "players": 3, "joueurs": ["Ada", "Ben"]}, {"id": "B", "players": 2, "joueurs": ["Jo", "Liz"]}],
+        "absents": ["Ben", "Lou"],
+        "blocks": [
+          {"kind": "JEU", "duration_min": 10, "groups": [{"id": "X", "players": 2, "joueurs": ["Jo", "Ada"]}, {"id": "Y", "players": 2, "joueurs": ["Liz"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 10, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-absent-deja-retire",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2, "joueurs": ["Ada", "Ben"]}],
+        "absents": ["Lou"],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 1, "joueurs": ["Ada"]}, {"id": "Y", "players": 1, "joueurs": ["Ben"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": true, "erreurs": [], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-absent-sans-recalcul",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 4,
+        "groups": [{"id": "A", "players": 2, "joueurs": ["Ada", "Ben"]}, {"id": "B", "players": 2, "joueurs": ["Jo", "Liz"]}],
+        "absents": ["Ben"],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 4, "joueurs": ["Ada", "Jo", "Liz"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : le total des groupes doit correspondre au nombre de présents."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-absent-affecte",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 4,
+        "groups": [{"id": "A", "players": 2, "joueurs": ["Ada", "Ben"]}, {"id": "B", "players": 2, "joueurs": ["Jo", "Liz"]}],
+        "absents": ["Ben"],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 3, "joueurs": ["Ben", "Jo", "Liz"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : chaque joueur présent doit figurer une seule fois, sans joueur absent ni ajouté."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-joueur-en-double",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 4,
+        "groups": [{"id": "A", "players": 2, "joueurs": ["Ada", "Ben"]}, {"id": "B", "players": 2, "joueurs": ["Jo", "Liz"]}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 2, "joueurs": ["Ada", "Ben"]}, {"id": "Y", "players": 2, "joueurs": ["Ada", "Liz"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : chaque joueur présent doit figurer une seule fois, sans joueur absent ni ajouté."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-joueur-oublie",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 4,
+        "groups": [{"id": "A", "players": 2, "joueurs": ["Ada", "Ben"]}, {"id": "B", "players": 2, "joueurs": ["Jo", "Liz"]}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 4, "joueurs": ["Ada", "Ben", "Liz"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : chaque joueur présent doit figurer une seule fois, sans joueur absent ni ajouté."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-joueur-ajoute",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 2, "joueurs": ["Lou"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : chaque joueur présent doit figurer une seule fois, sans joueur absent ni ajouté."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-trop-de-joueurs-dans-un-groupe",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 4,
+        "groups": [{"id": "A", "players": 2, "joueurs": ["Ada", "Ben"]}, {"id": "B", "players": 2, "joueurs": ["Jo", "Liz"]}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 1, "joueurs": ["Ada", "Ben"]}, {"id": "Y", "players": 3, "joueurs": ["Jo", "Liz"]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : vérifiez les listes de joueurs et les effectifs de chaque groupe."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-liste-malformee",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 2, "joueurs": [3]}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : vérifiez les listes de joueurs et les effectifs de chaque groupe."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-absences-malformees",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "absents": "Ada",
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 2}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : vérifiez les listes de joueurs et les effectifs de chaque groupe."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-identifiant-repete",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 1}, {"id": "X", "players": 1}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : plusieurs groupes ont le même identifiant."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-identifiant-vide",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "  ", "players": 2}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : groupes manquants ou mal renseignés."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-groupe-invalide",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [null]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : groupes manquants ou mal renseignés."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-liste-nulle",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": null}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : groupes manquants ou mal renseignés."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-liste-vide",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": []}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : groupes manquants ou mal renseignés."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-effectif-nul",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": 0}, {"id": "Y", "players": 2}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : chaque groupe doit avoir un effectif entier positif."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-effectif-booleen",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "WARMUP", "duration_min": 10, "groups": [{"id": "X", "players": true}, {"id": "Y", "players": 1}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : chaque groupe doit avoir un effectif entier positif."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
+    },
+    {
+      "name": "groupes-phase-pause",
+      "plan": {
+        "duration_min": 10,
+        "creneau_min": 90,
+        "players": 2,
+        "groups": [{"id": "A", "players": 2}],
+        "blocks": [
+          {"kind": "PAUSE", "duration_min": 10, "groups": [{"id": "X", "players": 2}]}
+        ]
+      },
+      "etat": {},
+      "expected": {"valide": false, "erreurs": ["Bloc 1 : une pause ne peut pas avoir ses propres groupes."], "avertissements": [], "minutage": {"creneau_min": 90, "planifie_min": 10, "marge_min": 80, "opposition_min": 0, "partiel": false}}
     }
   ],
   "filters": [

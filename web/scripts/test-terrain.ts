@@ -3,7 +3,7 @@ import type { Proposition } from "../lib/auth";
 import { parseImport } from "../lib/draft";
 import { recapTextePlan } from "../lib/share";
 import { atelierIdsDuPlan, modelePartage, terrainDuPlan } from "../lib/terrain";
-import { minutageDerivee } from "../lib/session";
+import { minutageDerivee, validerLocale } from "../lib/session";
 import type { Fiche, SessionPlan } from "../lib/types";
 
 export function testerTerrain() {
@@ -146,4 +146,110 @@ export function testerTerrain() {
   const reprise = parseImport(JSON.stringify(modelePartage(limite, 10)));
   assert.equal(reprise?.blocks[0].ateliers?.[0].titre, "joueur");
   assert.equal(reprise?.blocks[0].ateliers?.[1].titre, "joueur" + "x".repeat(97));
+
+  testerGroupesParPhase();
+  testerGroupesVides();
+}
+
+function testerGroupesParPhase() {
+  const noms = Array.from({ length: 20 }, (_, i) => "PrénomTest" + (i + 1));
+  const locaux = ["local-vert", "local-bleu", "local-rouge", "principal-un"].map((id, i) => ({
+    id, name: "Section privée " + (i + 1), players: 5, joueurs: noms.slice(i * 5, i * 5 + 5),
+  }));
+  const plan: SessionPlan = {
+    id: "phases", title: "Séance par phases", players: 21, absents: ["TestAbsent"],
+    duration_min: 40, creneau_min: 50,
+    groups: [
+      { id: "principal-un", name: "Principaux rouges", players: 11, joueurs: [...noms.slice(0, 10), "TestAbsent"] },
+      { id: "principal-deux", name: "Principaux bleus", players: 10, joueurs: noms.slice(10) },
+    ],
+    blocks: [
+      { kind: "OPPOSITION", label: "Début", duration_min: 10, variant_ids: [],
+        terrains: [{ group_id: "principal-un", relays: [{ coach: "Coach 1", min: 10 }] }] },
+      { kind: "WORKSHOPS", label: "Ateliers", duration_min: 20, variant_ids: [], groups: locaux,
+        rounds: [0, 1, 2, 3].map(tour => ({
+          work_min: 5, transition_min: 0,
+          assignments: locaux.map((g, i) => ({
+            group_id: g.id, station_id: String(1 + (i + tour) % 4), variant_id: null,
+            atelier: { titre: "Parcours " + (1 + (i + tour) % 4) }, coach: "Coach " + (i + 1),
+          })),
+        })) },
+      { kind: "OPPOSITION", label: "Fin", duration_min: 10, variant_ids: [], groups: [...locaux].reverse(),
+        terrains: [{ group_id: "local-vert", relays: [{ coach: "Coach 3", min: 10 }] }] },
+    ],
+  };
+  const initial = JSON.stringify(plan);
+  const terrain = terrainDuPlan(plan, {});
+  assert.equal(terrain.effectif, 20);
+  assert.deepEqual(terrain.groupes, ["Groupe A · 10 joueurs", "Groupe B · 10 joueurs"]);
+  assert.deepEqual(terrain.blocs[0].groupes, []);
+  assert.equal(terrain.blocs[0].terrains[0].groupe, "Groupe A");
+  assert.deepEqual(terrain.blocs[1].groupes, ["A", "B", "C", "D"].map(g => "Groupe " + g + " · 5 joueurs"));
+  assert.equal(terrain.blocs[1].rotations[1].affectations[3], "Groupe D → station 1 · Parcours 1 · Coach : Coach 4");
+  assert.equal(terrain.blocs[2].terrains[0].groupe, "Groupe D");
+  const pdf = terrainDuPlan(plan, {}, "Séance", undefined, { nomsGroupes: true });
+  assert.equal(pdf.blocs[0].terrains[0].groupe, "Principaux rouges");
+  assert.equal(pdf.blocs[1].rotations[0].affectations[3], "Section privée 4 → station 4 · Parcours 4 · Coach : Coach 4");
+  assert.equal(pdf.blocs[2].terrains[0].groupe, "Section privée 1");
+  const modele = modelePartage(plan, 11);
+  assert.equal(modele.players, 20);
+  assert.deepEqual(modele.groups, [{ id: "A", players: 10 }, { id: "B", players: 10 }]);
+  assert.equal(modele.blocks[0].groups, undefined);
+  assert.equal(modele.blocks[0].terrains?.[0].group_id, "A");
+  assert.deepEqual(modele.blocks[1].groups, ["A", "B", "C", "D"].map(id => ({ id, players: 5 })));
+  assert.equal(modele.blocks[1].rounds?.[2].assignments[3].group_id, "D");
+  assert.equal(modele.blocks[2].terrains?.[0].group_id, "D");
+  const reprise = parseImport(JSON.stringify(modele));
+  assert.ok(reprise);
+  assert.deepEqual(validerLocale(reprise, {}).erreurs, []);
+  for (const sortie of [terrain, modele]) {
+    assert.doesNotMatch(JSON.stringify(sortie), /PrénomTest|TestAbsent|Section privée|Principaux|principal-un|local-vert/);
+  }
+  assert.equal(JSON.stringify(plan), initial);
+  // Les absences déjà déduites ne sont jamais soustraites une deuxième fois.
+  plan.groups[0].joueurs = noms.slice(0, 10);
+  plan.groups[0].players = 10;
+  plan.players = 20;
+  assert.equal(terrainDuPlan(plan, {}).effectif, 20);
+  assert.equal(modelePartage(plan, 12).players, 20);
+}
+
+function testerGroupesVides() {
+  const groups = [
+    { id: "g1", players: 1, joueurs: ["TestAbsent"] },
+    { id: "g2", players: 2, joueurs: ["TestUn", "TestDeux"] },
+  ];
+  const locaux = groups.map((g, i) => ({ id: g.id, players: 1, joueurs: [groups[1].joueurs[i]] }));
+  const plan: SessionPlan = {
+    id: "appel", title: "TestAbsent", players: 3, absents: ["TestAbsent"], groups,
+    duration_min: 40, creneau_min: 50,
+    blocks: [undefined, locaux].flatMap(groupes => [
+      { kind: "OPPOSITION" as const, label: "Match", duration_min: 10, variant_ids: [], groups: groupes,
+        terrains: groups.map(g => ({ group_id: g.id, relays: [{ coach: null, min: 10 }] })) },
+      { kind: "WORKSHOPS" as const, label: "Circuit", duration_min: 10, variant_ids: [], groups: groupes,
+        rounds: [0, 1].map(tour => ({ work_min: 5, transition_min: 0,
+          assignments: groups.map((g, i) => ({
+            group_id: g.id, station_id: String(1 + (i + tour) % 2), variant_id: null,
+          })),
+        })) },
+    ]),
+  };
+  const initial = structuredClone(plan);
+  assert.deepEqual(validerLocale(plan, {}).erreurs, []);
+  const fichier = JSON.stringify(modelePartage(plan, 13));
+  assert.doesNotMatch(fichier, /TestAbsent|TestUn|TestDeux/);
+  const copie = parseImport(fichier);
+  assert.ok(copie);
+  assert.deepEqual(validerLocale(copie, {}).erreurs, []);
+  assert.equal(copie.players, 2);
+  assert.deepEqual(copie.groups, [{ id: "A", players: 2 }]);
+  assert.deepEqual(copie.blocks[0].terrains?.map(t => t.group_id), ["A"]);
+  assert.deepEqual(copie.blocks[1].rounds?.map(t => t.assignments.map(a => [a.group_id, a.station_id])),
+    [[["A", "2"]], [["A", "1"]]]);
+  assert.deepEqual(copie.blocks[2].terrains?.map(t => t.group_id), ["A", "B"]);
+  assert.deepEqual(copie.blocks[3].rounds?.map(t => t.assignments.map(a => a.group_id)),
+    [["A", "B"], ["A", "B"]]);
+  assert.deepEqual(plan, initial);
+  assert.throws(() => modelePartage({ ...plan, absents: groups.flatMap(g => g.joueurs) }, 14),
+    /au moins un joueur présent/);
 }

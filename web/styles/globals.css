@@ -2719,3 +2719,8 @@ input {
 }
 .primary-action { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 summary.club-section-title { cursor: pointer; min-height: 44px; }
+
+/* Sur la fiche, la répartition locale s'affiche une seule fois par phase. */
+.pdf-block .pdf-groups { margin: 4px 0; gap: 5px; }
+.pdf-block .pdf-group { padding: 3px 6px; min-width: 0; overflow-wrap: anywhere; }
+.pdf-terrain h4, .pdf-terrain p { margin: 0; }

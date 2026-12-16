@@ -39,11 +39,10 @@ class CasPresencesEquipesTests(unittest.TestCase):
 class CasPresencesConstructeurTests(unittest.TestCase):
     def test_attachement_alimente_les_cases(self):
         constructeur = lire("web/components/SessionBuilder.tsx")
-        # La liste complète des joueurs de l’équipe attachée est posée, sans
-        # aucune absence par défaut, en mode plat (source de groupes à null).
-        self.assertIn("setJoueursEquipe", constructeur)
-        self.assertIn("setGroupesSource(null)", constructeur)
-        self.assertIn("setPresences({})", constructeur)
+        # La source de l'appel est le groupe du brouillon, relu après sauvegarde.
+        self.assertIn("plan.groups.flatMap(g => g.joueurs ?? [])", constructeur)
+        self.assertIn("delete d.absents", constructeur)
+        self.assertIn("checked={!plan.absents?.includes(nom)}", constructeur)
 
     def test_cases_affichees_dans_le_bloc_equipe(self):
         constructeur = lire("web/components/SessionBuilder.tsx")
@@ -55,19 +54,19 @@ class CasPresencesConstructeurTests(unittest.TestCase):
 
     def test_bascule_recalcule_la_repartition(self):
         constructeur = lire("web/components/SessionBuilder.tsx")
-        self.assertIn("basculerPresence", constructeur)
-        self.assertIn("redistribuerPresences", constructeur)
-        self.assertIn("basculerPresences", constructeur)
-        # L’effectif validé suit le compte des groupes après chaque bascule.
-        self.assertIn("d.players = (d.groups ?? []).reduce((a, x) => a + x.players, 0);", constructeur)
+        # Cases et pastilles partagent le même état persistant, les groupes
+        # principaux incluent l'effectif de départ et les phases les présents.
+        self.assertGreaterEqual(constructeur.count("basculerPresence(nom)"), 2)
+        self.assertIn("d.absents = [...absents]", constructeur)
+        self.assertIn("groupesPresents(draft)", constructeur)
+        self.assertIn("actualiserPhase(block.groups, presents)", constructeur)
+        self.assertIn("effectif(principaux)", constructeur)
 
     def test_prefill_pose_les_cases(self):
         constructeur = lire("web/components/SessionBuilder.tsx")
-        # Préremplissage « groupes nommés » : union ordonnée des joueurs des
-        # groupes + source de répartition conservée (le joueur récoché
-        # revient dans SON groupe).
-        self.assertIn("setGroupesSource(groupesEquipe)", constructeur)
-        self.assertIn("flatMap((ge) => ge.joueurs)", constructeur)
+        self.assertIn("for (const ge of groupesEquipe)", constructeur)
+        self.assertIn("copie.joueurs = ge.joueurs", constructeur)
+        self.assertIn("base.groups = groupesFinaux", constructeur)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,14 @@
 import ExercisePicker from "./ExercisePicker";
+import PhaseGroups from "./PhaseGroups";
+import { actualiserPhase, effectif, groupesPresents, nomGroupe } from "../lib/phase-groups";
+import { adapterStations } from "../lib/phase-stations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, InputHTMLAttributes } from "react";
 import type {
   Card,
   CatalogueView,
   Equipe,
-  GroupeEquipe,
+  SessionGroup,
   SeanceCheck,
   SessionBlock,
   SessionPlan,
@@ -33,10 +36,7 @@ import type {
   PropositionRef,
 } from "../lib/auth";
 import {
-  basculerPresences,
-  joueursCoches,
   repartirEffectif,
-  redistribuerPresences,
   roundRobinJoueurs,
 } from "../lib/equipes";
 import type { PrefillPayload } from "../lib/prefill";
@@ -130,6 +130,7 @@ export default function SessionBuilder({
   // conservée pour pouvoir y repartir ; un brouillon existant est proposé
   // dans un bandeau avant de continuer (jamais de perte silencieuse).
   const [template, setTemplate] = useState<SessionPlan | null>(null);
+  const noteExemple = useRef<string | null>(null);
   const login = moi?.login ?? null;
   const [saveError, setSaveError] = useState(false);
   const [savedAccountPlan, setSavedAccountPlan] = useState<SessionPlan | null>(null);
@@ -170,17 +171,6 @@ export default function SessionBuilder({
   const [coachRefs, setCoachRefs] = useState<CoachRef[]>([]);
   const [coachMsg, setCoachMsg] = useState<string | null>(null);
 
-  // Présences à l’attachement (lot P5, workflows 2026-11-26) : la liste
-  // complète des joueurs de l’équipe attachée (null = rien à afficher),
-  // les cases par joueur (map vide = tous présents), et — quand le
-  // préremplissage est en mode « groupes nommés » — la source de
-  // répartition, pour qu’un joueur récoché revienne dans SON groupe.
-  const [joueursEquipe, setJoueursEquipe] = useState<string[] | null>(null);
-  const [presences, setPresences] = useState<Record<string, boolean>>({});
-  const [groupesSource, setGroupesSource] = useState<GroupeEquipe[] | null>(
-    null
-  );
-
   const saveOnDevice = (p: SessionPlan) => {
     const at = saveDraft(p, login);
     setSavedAt(at);
@@ -203,6 +193,12 @@ export default function SessionBuilder({
         if (!live) return;
         // La trame vierge reste le point de retour ; le préremplissage (lot
         // L4) s'applique sur une copie, avec la même logique que attachEquipe.
+        // La trame d'exemple décrit deux rotations fixes. Sa note technique
+        // ne doit pas contredire la répartition réellement choisie.
+        if (p.note?.startsWith("Exemple structurel de la trame de référence")) {
+          noteExemple.current = p.note;
+          delete p.note;
+        }
         setTemplate(p);
         if (initialDraft || saved) return;
         p = newSession(p);
@@ -238,28 +234,7 @@ export default function SessionBuilder({
               groupesFinaux.push(copie);
             }
             base.groups = groupesFinaux;
-            for (const b of base.blocks ?? []) {
-              if (b.kind !== "WORKSHOPS") continue;
-              for (const r of b.rounds ?? []) {
-                const ids = new Set(groupesFinaux.map((g) => g.id));
-                r.assignments = r.assignments.filter((s) => ids.has(s.group_id));
-                for (const g of groupesFinaux) {
-                  if (r.assignments.some((s) => s.group_id === g.id)) continue;
-                  const used = new Set(r.assignments.map((s) => s.station_id));
-                  let k = r.assignments.length + 1;
-                  let station = `station-${k}`;
-                  while (used.has(station)) {
-                    k += 1;
-                    station = `station-${k}`;
-                  }
-                  r.assignments.push({
-                    group_id: g.id,
-                    station_id: station,
-                    variant_id: null,
-                  });
-                }
-              }
-            }
+            for (const b of base.blocks) adapterStations(b, groupes, groupesFinaux);
           } else if (noms.length > 0) {
             const parGroupe = roundRobinJoueurs(noms, groupes.map((g) => g.id));
             base.groups = groupes.map((g) => {
@@ -277,22 +252,6 @@ export default function SessionBuilder({
               joueurs: undefined,
             }));
           }
-          // P5 — les cases de présence suivent la même liste de joueurs
-          // qu’au préremplissage ; aucune absence par défaut.
-          if (groupesEquipe.length > 0) {
-            // Mode nommé : l’union ordonnée des joueurs des groupes — la
-            // règle serveur (un joueur au plus dans un groupe) garantit
-            // qu’il n’y a pas de doublons.
-            setJoueursEquipe(groupesEquipe.flatMap((ge) => ge.joueurs));
-            setGroupesSource(groupesEquipe);
-          } else if (noms.length > 0) {
-            setJoueursEquipe(noms);
-            setGroupesSource(null);
-          } else {
-            setJoueursEquipe(null);
-            setGroupesSource(null);
-          }
-          setPresences({});
           base.players = (base.groups ?? []).reduce((a, x) => a + x.players, 0);
           if (prefill.coach_par_defaut) {
             base.coach_logins = [prefill.coach_par_defaut];
@@ -365,6 +324,7 @@ export default function SessionBuilder({
   );
 
   const min = useMemo(() => (plan ? localCheck!.minutage : null), [plan, localCheck]);
+  const principaux = useMemo(() => plan ? groupesPresents(plan) : [], [plan]);
 
   // Mutation du plan : copie profonde, application, resynchronisation de la
   // durée totale (somme des blocs) pour rester cohérent avec le validateur.
@@ -373,6 +333,12 @@ export default function SessionBuilder({
     if (!plan) return;
     const draft = clonePlan(plan);
     fn(draft);
+    if (JSON.stringify([plan.groups, plan.absents]) !== JSON.stringify([draft.groups, draft.absents])) {
+      const presents = groupesPresents(draft);
+      for (const block of draft.blocks) {
+        if (block.groups) block.groups = actualiserPhase(block.groups, presents);
+      }
+    }
     draft.duration_min = (draft.blocks ?? []).reduce<number>(
       (acc, b) => (typeof b.duration_min === "number" ? acc + b.duration_min : acc),
       0
@@ -444,8 +410,9 @@ export default function SessionBuilder({
       const b = draft.blocks[bi];
       const terrains = b.terrains ?? [];
       const used = new Set(terrains.map((t) => t.group_id));
-      const libre = (draft.groups ?? []).find((g) => !used.has(g.id));
-      const gid = libre?.id ?? (draft.groups ?? [])[0]?.id ?? "";
+      const groupes = b.groups ?? draft.groups;
+      const libre = groupes.find(g => !used.has(g.id));
+      const gid = libre?.id ?? groupes[0]?.id ?? "";
       b.terrains = [...terrains, { group_id: gid, relays: [{ coach: null, min: b.duration_min ?? 0 }] }];
     });
 
@@ -470,10 +437,7 @@ export default function SessionBuilder({
       t.relays.splice(rli, 1);
     });
 
-  // Lettre interne libre pour un nouveau groupe — le préremplissage «
-  // groupes nommés » l'utilise : l'équipe choisie impose ses groupes à la
-  // séance (cadrage 07 — plus de création de groupe à la main dans le
-  // builder).
+  // Identifiant libre d’un groupe principal issu de l’équipe.
   const nextGroupId = (groups: { id: string }[]): string => {
     for (const letter of "ABCDEFGHIJKLMNOPQR") {
       if (!groups.some((g) => g.id === letter)) return letter;
@@ -493,24 +457,9 @@ export default function SessionBuilder({
   // par groupe) ; joueurs nommés → round-robin, un nom par case ; sinon
   // l'effectif déclaré réparti numériquement ; équipe sans effectif →
   // groupes inchangés.
-  // Lot P5 (workflows 2026-11-26) : les joueurs nommés alimentent en plus
-  // la liste des cases de présence — par défaut tous cochés (aucune
-  // absence) ; le mode de répartition reste plat (round-robin), le mode
-  // nommé étant réservé au préremplissage « groupes ».
   const attachEquipe = (id: string) => {
-    // Les cases suivent l’équipe choisie : liste complète des joueurs
-    // nommés (ou null), aucune absence, mode plat.
     const eq = equipes.find((x) => x.id === id);
-    setPresences({});
-    if (id && eq && eq.groupes.length > 0) {
-      // Cadrage 07 (Q2) : les groupes de la séance sont EXACTEMENT les
-      // groupes nommés de l'équipe (1:1, nom + joueurs) — idem
-      // préremplissage. La trame n'est plus mappée : un slot par groupe
-      // dans chaque rotation d'ateliers (station unique, atelier
-      // prérempli pour les nouveaux).
-      const joueursGroupes = eq.groupes.flatMap((ge) => ge.joueurs);
-      setJoueursEquipe(joueursGroupes.length > 0 ? joueursGroupes : null);
-      setGroupesSource(eq.groupes);
+    if (eq?.groupes.length) {
       updatePlan((d) => {
         const groupesFinaux: {
           id: string;
@@ -536,42 +485,22 @@ export default function SessionBuilder({
           categorie: eq.categorie,
           effectif: eq.effectif,
         };
-        d.groups = groupesFinaux;
-        for (const b of d.blocks ?? []) {
-          if (b.kind !== "WORKSHOPS") continue;
-          for (const r of b.rounds ?? []) {
-            const ids = new Set(groupesFinaux.map((g) => g.id));
-            r.assignments = r.assignments.filter((s) => ids.has(s.group_id));
-            for (const g of groupesFinaux) {
-              if (r.assignments.some((s) => s.group_id === g.id)) continue;
-              const used = new Set(r.assignments.map((s) => s.station_id));
-              let k = r.assignments.length + 1;
-              let station = `station-${k}`;
-              while (used.has(station)) {
-                k += 1;
-                station = `station-${k}`;
-              }
-              r.assignments.push({
-                group_id: g.id,
-                station_id: station,
-                variant_id: null,
-              });
-            }
-          }
+        for (const b of d.blocks) {
+          if (!b.groups) adapterStations(b, d.groups, groupesFinaux);
         }
+        d.groups = groupesFinaux;
+        delete d.absents;
         d.players = (d.groups ?? []).reduce((a, x) => a + x.players, 0);
       });
       return;
     }
-    const nomsEquipe = eq ? eq.joueurs ?? [] : [];
-    setJoueursEquipe(nomsEquipe.length > 0 ? nomsEquipe : null);
-    setGroupesSource(null);
     updatePlan((d) => {
       if (!id) {
         d.team = null;
         return;
       }
       if (!eq) return;
+      delete d.absents;
       d.team = {
         id: eq.id,
         nom: eq.nom,
@@ -602,24 +531,14 @@ export default function SessionBuilder({
     });
   };
 
-  // P5 — bascule d’une case de présence : la répartition est recalculée
-  // depuis la source — un joueur décoché n’est dans AUCUN groupe, un
-  // joueur récoché revient dans le sien (son groupe nommé ou son slot
-  // round-robin). L’effectif validé suit le compte des groupes.
-  const basculerPresence = (nom: string) => {
-    const suivant = basculerPresences(presences, nom);
-    setPresences(suivant);
-    updatePlan((d) => {
-      if (!joueursEquipe) return;
-      d.groups = redistribuerPresences(
-        d.groups ?? [],
-        joueursEquipe,
-        suivant,
-        groupesSource,
-      );
-      d.players = (d.groups ?? []).reduce((a, x) => a + x.players, 0);
-    });
-  };
+  // L'appel est enregistré dans la séance. Les deux commandes de présence
+  // modifient la même liste, même après réouverture d'un brouillon.
+  const basculerPresence = (nom: string) => updatePlan(d => {
+    const absents = new Set(d.absents ?? []);
+    if (absents.has(nom)) absents.delete(nom);
+    else absents.add(nom);
+    d.absents = [...absents];
+  });
 
   // Retirer un joueur nommé d'un groupe : le total du groupe suit les noms
   // (l'effectif est dérivé, jamais stocké à part). Le joueur n'est PAS
@@ -629,14 +548,10 @@ export default function SessionBuilder({
     updatePlan((d) => {
       const grp = (d.groups ?? []).find((x) => x.id === gid);
       if (!grp) return;
+      if (d.absents) d.absents = d.absents.filter(n => n !== nom);
       const rest = (grp.joueurs ?? []).filter((n) => n !== nom);
-      if (rest.length === 0) {
-        grp.players = 0;
-        grp.joueurs = undefined;
-      } else {
-        grp.joueurs = rest;
-        grp.players = rest.length;
-      }
+      grp.players -= (grp.joueurs?.length ?? 0) - rest.length;
+      grp.joueurs = rest.length ? rest : undefined;
       d.players = (d.groups ?? []).reduce((a, x) => a + x.players, 0);
     });
 
@@ -647,6 +562,7 @@ export default function SessionBuilder({
       const m = d.team?.effectif;
       if (m === null || m === undefined) return;
       const groups = d.groups ?? [];
+      delete d.absents;
       const parts = repartirEffectif(m, groups.length);
       d.groups = groups.map((g, i) => ({
         ...g,
@@ -668,11 +584,20 @@ export default function SessionBuilder({
       d.coaches = d.coach_logins.length;
     });
 
-  const groupLabel = (gid: string) => {
-    const g = (plan?.groups ?? []).find((x) => x.id === gid);
-    // Nom libre (lot « peaufinage ») : le label affiché est `name` s'il y en
-    // a un, sinon la lettre interne — l'`id` reste la clé, jamais l'affichage.
-    return g ? `Groupe ${g.name ?? g.id}` : gid;
+  const groupLabel = (block: SessionBlock, gid: string) => {
+    const g = (block.groups ?? plan?.groups ?? []).find(x => x.id === gid);
+    return g ? nomGroupe(g) : gid;
+  };
+
+  const appliquerGroupes = (bi: number, groupes: SessionGroup[] | undefined, complet: boolean) => {
+    updatePlan(d => {
+      const block = d.blocks[bi];
+      const apres = groupes ?? d.groups;
+      adapterStations(block, block.groups ?? d.groups, apres, complet);
+      if (groupes) block.groups = structuredClone(groupes);
+      else delete block.groups;
+      if (d.note && d.note === noteExemple.current) delete d.note;
+    });
   };
 
   const runServerCheck = async () => {
@@ -720,9 +645,6 @@ export default function SessionBuilder({
   const applyPlan = (p: SessionPlan) => {
     setPlan(clonePlan(p));
     setSavedAccountPlan(null);
-    setJoueursEquipe(null);
-    setGroupesSource(null);
-    setPresences({});
     setPropResult(null);
     setServerCheck(null);
     setServerTime(null);
@@ -887,6 +809,8 @@ export default function SessionBuilder({
     );
   }
 
+  const joueursEquipe = plan.groups.flatMap(g => g.joueurs ?? []);
+  const totalPresents = effectif(principaux);
   const targets: { label: string; target: PickerTarget; scope: "round" | "station" }[] = [];
   if (linkedCard) {
     for (const [blockIndex, block] of plan.blocks.entries()) {
@@ -1032,8 +956,9 @@ export default function SessionBuilder({
             </label>
           )}
         </div>
+        <p className="field-label">Groupes principaux · Vous pouvez les adapter dans chaque phase.</p>
         <div className="field-row groups-row" id="effectif-seance" role="group" aria-label="Effectifs par groupe">
-          {(plan.groups ?? []).map((g) => (
+          {plan.groups.map((g, index) => (
             <div className="field group-cell" key={g.id}>
               <span className="field-label">Groupe {g.name ?? g.id} (joueurs)</span>
               <div className="group-cell-row">
@@ -1044,18 +969,18 @@ export default function SessionBuilder({
                   min={0}
                   step={1}
                   aria-label={`Effectif du groupe ${g.name ?? g.id}`}
-                  value={g.players}
+                  value={principaux[index].players}
                   disabled={(g.joueurs?.length ?? 0) > 0}
                   title={
                     (g.joueurs?.length ?? 0) > 0
-                      ? "Effectif dérivé des joueurs nommés (lot L3)"
+                      ? "Effectif calculé à partir des présences"
                       : undefined
                   }
                   onChange={(e) =>
                     updatePlan((d) => {
                       const grp = d.groups.find((x) => x.id === g.id);
                       if (!grp) return;
-                      grp.players = Number.isInteger(+e.target.value) ? +e.target.value : 0;
+                      grp.players = Number.isSafeInteger(+e.target.value) ? Math.max(0, +e.target.value) : 0;
                       d.players = d.groups.reduce((a, x) => a + x.players, 0);
                     })
                   }
@@ -1063,18 +988,14 @@ export default function SessionBuilder({
               </div>
               {(g.joueurs?.length ?? 0) > 0 && (
                 <details className="group-joueurs-block">
-                <summary>{g.name ?? g.id} · {(g.joueurs ?? []).length} joueurs</summary>
+                <summary>{g.name ?? g.id} · {principaux[index].players} présents</summary>
                 <div className="group-joueurs">
                   {(g.joueurs ?? []).map((nom) => (
                     <span className={"assigned-chip" + ((plan.absents ?? []).includes(nom) ? " is-absent" : "")} key={nom}>
                       <button
                         className="chip-presence"
                         aria-label={(plan.absents ?? []).includes(nom) ? `Marquer ${nom} présent` : `Marquer ${nom} absent`}
-                        onClick={() => updatePlan(d => {
-                          const a = new Set(d.absents ?? []);
-                          if (a.has(nom)) a.delete(nom); else a.add(nom);
-                          d.absents = [...a];
-                        })}
+                        onClick={() => basculerPresence(nom)}
                       >{(plan.absents ?? []).includes(nom) ? "○" : "●"}</button>
                       {nom}
                       <button
@@ -1092,8 +1013,8 @@ export default function SessionBuilder({
             </div>
           ))}
           <label className="field">
-            <span className="field-label">Total</span>
-            <span className="total-players" aria-live="polite">{plan.players}</span>
+            <span className="field-label">Présents</span>
+            <span className="total-players" aria-live="polite">{totalPresents}</span>
           </label>
         </div>
         {moi && (
@@ -1133,8 +1054,8 @@ export default function SessionBuilder({
               // P5 — présence à l’attachement : une case par joueur de
               // l’équipe (cochée par défaut) ; seuls les joueurs cochés
               // sont répartis dans les groupes.
-              if (!joueursEquipe || joueursEquipe.length === 0) return null;
-              const presents = joueursCoches(joueursEquipe, presences);
+              if (!joueursEquipe.length) return null;
+              const presents = joueursEquipe.filter(n => !plan.absents?.includes(n));
               return (
                 <div className="presence-block">
                   <span className="field-label" aria-live="polite">
@@ -1146,7 +1067,7 @@ export default function SessionBuilder({
                         <input
                           type="checkbox"
                           aria-label={`Présence de ${nom}`}
-                          checked={presences[nom] !== false}
+                          checked={!plan.absents?.includes(nom)}
                           onChange={() => basculerPresence(nom)}
                         />
                         {nom}
@@ -1170,7 +1091,7 @@ export default function SessionBuilder({
                 <div className="divergence-banner" role="status">
                   <span>
                     {n} joueurs nommés pour {m} joueurs déclarés —
-                    l'effectif validé compte {plan.players}.
+                    la séance compte {totalPresents} présents.
                   </span>
                   <button
                     className="link-btn"
@@ -1263,6 +1184,11 @@ export default function SessionBuilder({
                 </button>
               </div>
 
+              {b.kind !== "PAUSE" && (
+                <PhaseGroups block={b} main={principaux}
+                  onApply={(groupes, complet) => appliquerGroupes(bi, groupes, complet)} />
+              )}
+
               {(moi || b.coach) && (b.kind !== "WORKSHOPS" || b.coach) && (
                 <CoachSelect label={`Coach en charge du bloc ${b.label}`} value={b.coach} coaches={coachRefs}
                   onChange={name => updatePlan(d => { d.blocks[bi].coach = name; })}/>
@@ -1345,7 +1271,7 @@ export default function SessionBuilder({
                             }
                           >
                             <span className="slot-who">
-                              {groupLabel(s.group_id)} → {s.station_id}
+                              {groupLabel(b, s.group_id)} → Station {s.station_id.replace(/^station-/, "")}
                             </span>
                             <span className="slot-exercise">
                               {s.variant_id
@@ -1358,7 +1284,7 @@ export default function SessionBuilder({
                           </button>
                           {(moi || s.coach) && (
                             <CoachSelect
-                              label={`Coach — ${groupLabel(s.group_id)}, station ${s.station_id}`}
+                              label={`Coach — ${groupLabel(b, s.group_id)}, station ${s.station_id}`}
                               value={s.coach}
                               coaches={coachRefs}
                               onChange={name => updatePlan(d => {
@@ -1421,7 +1347,7 @@ export default function SessionBuilder({
                                 <select className="select-input" value={t.group_id}
                                   onChange={(e) => updatePlan(d => { d.blocks[bi].terrains![ti].group_id = e.target.value; })}>
                                   <option value="">— groupe —</option>
-                                  {(plan.groups ?? []).map(g => <option key={g.id} value={g.id}>{groupLabel(g.id)}</option>)}
+                                  {(b.groups ?? principaux).map(g => <option key={g.id} value={g.id}>{nomGroupe(g)}</option>)}
                                 </select>
                               </label>
                               {(b.terrains ?? []).length > 1 && (

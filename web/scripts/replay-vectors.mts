@@ -12,6 +12,8 @@
 // sans support des types TypeScript).
 
 import { testerTerrain } from "./test-terrain";
+import { testPhaseGroups } from "./test-phase-groups";
+import { testPhaseStations } from "./test-phase-stations";
 import { testDrafts } from "./test-drafts";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -32,6 +34,8 @@ const payload = JSON.parse(
 );
 
 testDrafts();
+testPhaseStations();
+testPhaseGroups();
 
 let echecs = 0;
 function comparer(nom: string, attendu: unknown, obtenu: unknown, champ: string) {

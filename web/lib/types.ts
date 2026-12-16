@@ -299,6 +299,8 @@ export interface OppositionTerrain {
 }
 
 export interface SessionBlock {
+  /** Copie des groupes de présents propre à cette phase. Absente = groupes principaux. */
+  groups?: SessionGroup[];
   kind: BlockKind;
   label: string;
   duration_min: number | null;

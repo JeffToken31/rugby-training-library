@@ -3,11 +3,13 @@
 // avec les mêmes messages et le même ordre que le serveur. Le bouton
 // « Vérifier (serveur) » reste la référence (POST /api/seances/valider).
 
+import { groupesPresents } from "./phase-groups";
 import type {
   Card,
   MinutageDerivee,
   SeanceCheck,
   SessionBlock,
+  SessionGroup,
   SessionPlan,
 } from "./types";
 
@@ -135,6 +137,69 @@ function validerTerrains(block: SessionBlock, groupIds: string[], errors: string
   }
 }
 
+function listeDeNoms(valeur: unknown): valeur is string[] {
+  return Array.isArray(valeur) && valeur.every(n => typeof n === "string" && n.trim() !== "");
+}
+
+function joueursGroupes(groupes: SessionGroup[]): string[] | null {
+  const noms: string[] = [];
+  for (const groupe of groupes) {
+    const joueurs = groupe.joueurs;
+    if (joueurs == null) continue;
+    if (!listeDeNoms(joueurs) || !positive(groupe.players) || joueurs.length > groupe.players) return null;
+    for (const nom of joueurs) noms.push(nom);
+  }
+  return noms;
+}
+
+// Miroir de _groupes_bloc : les places anonymes restent dans l'effectif.
+// Les noms ne sont jamais repris dans les messages d'erreur.
+function validerGroupesBloc(
+  plan: SessionPlan, block: SessionBlock, numero: number, errors: string[]
+): string[] | null {
+  const prefixe = "Bloc " + numero + " : ";
+  const groupes = block.groups;
+  if (block.kind === "PAUSE") {
+    errors.push(prefixe + "une pause ne peut pas avoir ses propres groupes.");
+    return null;
+  }
+  if (!Array.isArray(groupes) || !groupes.length || groupes.some(g =>
+    !g || typeof g.id !== "string" || !g.id.trim() ||
+    (g.name != null && typeof g.name !== "string")
+  )) {
+    errors.push(prefixe + "groupes manquants ou mal renseignés.");
+    return null;
+  }
+  const ids = groupes.map(g => g.id);
+  if (new Set(ids).size !== ids.length) {
+    errors.push(prefixe + "plusieurs groupes ont le même identifiant.");
+    return null;
+  }
+  if (groupes.some(g => !positive(g.players))) {
+    errors.push(prefixe + "chaque groupe doit avoir un effectif entier positif.");
+    return ids;
+  }
+
+  const absents = plan.absents === undefined ? [] : plan.absents;
+  const inscrits = joueursGroupes(plan.groups ?? []);
+  const repartis = joueursGroupes(groupes);
+  if (!listeDeNoms(absents) || inscrits === null || repartis === null) {
+    errors.push(prefixe + "vérifiez les listes de joueurs et les effectifs de chaque groupe.");
+    return ids;
+  }
+  const nomsPresents = plan.groups ? groupesPresents(plan).flatMap(g => g.joueurs ?? []) : [];
+  const presents = new Set(nomsPresents);
+  const total = groupes.reduce((somme, g) => somme + g.players, 0);
+  if (!Number.isInteger(plan.players) || total !== plan.players - (inscrits.length - nomsPresents.length)) {
+    errors.push(prefixe + "le total des groupes doit correspondre au nombre de présents.");
+  }
+  if (new Set(inscrits).size !== inscrits.length || new Set(repartis).size !== repartis.length ||
+      repartis.length !== presents.size || repartis.some(n => !presents.has(n))) {
+    errors.push(prefixe + "chaque joueur présent doit figurer une seule fois, sans joueur absent ni ajouté.");
+  }
+  return ids;
+}
+
 // Miroir de session_plan.validate : mêmes erreurs, même ordre.
 // `etatParId` = état qualité (ex. "INCOMPLETE") par id de fiche.
 export function validerLocale(
@@ -164,7 +229,9 @@ export function validerLocale(
   } else {
     minutageContrôles(blocks, plan, errors);
   }
-  for (const block of blocks) {
+  for (const [index, block] of blocks.entries()) {
+    const idsBloc = block.groups === undefined ? groupIds : validerGroupesBloc(plan, block, index + 1, errors);
+    if (idsBloc === null) continue;
     const refs: (string | null)[] = [...(block.variant_ids ?? [])];
     const rounds = block.rounds ?? [];
     if (rounds.length > 0) {
@@ -188,7 +255,7 @@ export function validerLocale(
       for (const rotation of rounds) {
         const slots = rotation.assignments ?? [];
         const slotGroups = slots.map((s) => s.group_id).sort();
-        const planGroups = [...groupIds].sort();
+        const planGroups = [...idsBloc].sort();
         if (
           slotGroups.length !== planGroups.length ||
           slotGroups.some((v, i) => v !== planGroups[i])
@@ -202,7 +269,7 @@ export function validerLocale(
       }
     }
     if (block.terrains && block.terrains.length > 0) {
-      validerTerrains(block, groupIds, errors);
+      validerTerrains(block, idsBloc, errors);
     }
     for (const eid of refs) {
       if (eid === null || eid === undefined) continue; // « À choisir » : pas d'exercice

@@ -34,6 +34,7 @@ function Feuille({ fiche }: { fiche: FicheTerrain }) {
     {fiche.accueil && <p><strong>Avant la séance</strong> · {fiche.accueil}</p>}
     {fiche.blocs.map((b, i) => <details name="bloc-terrain" key={i} open={i === 0}>
       <summary>{i + 1}. {b.titre} · {b.duree != null ? b.duree + " min" : "durée à préciser"}</summary>
+      {b.groupes.length > 0 && <p><strong>Groupes de cette phase</strong> · {b.groupes.join(" / ")}</p>}
       {b.coach && <p><strong>En charge</strong> · {b.coach}</p>}
       {b.consigne && <p><strong>Consigne</strong> · {b.consigne}</p>}
       {b.terrains.length > 0 && <div className="terrain-terrains">

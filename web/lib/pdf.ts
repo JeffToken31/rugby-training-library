@@ -9,10 +9,11 @@
 // La fiche reprend la proposition enregistrée, avec les prénoms des groupes.
 // Les descriptions des ateliers restent dans la vue terrain.
 
-import type { ConseilCoach, Fiche, FieldEntry } from "./types";
+import type { ConseilCoach, Fiche, FieldEntry, SessionGroup } from "./types";
 import type { Moi, Proposition } from "./auth";
 import { BADGE_LABELS, CORE_FIELDS, FIELD_LABELS } from "./format";
-import { atelierIdsDuBloc, fieldText, terrainDuPlan } from "./terrain";
+import { groupesPresents } from "./phase-groups";
+import { fieldText, nomGroupePdf, terrainDuPlan } from "./terrain";
 import { enrePour } from "./theme";
 export { atelierIdsDuPlan } from "./terrain";
 
@@ -48,6 +49,21 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className;
   if (text) node.textContent = text;
   return node;
+}
+
+function encartsGroupes(groupes: SessionGroup[]): HTMLElement {
+  const groupsWrap = el("div", "pdf-groups", null);
+  groupes.forEach((g, i) => {
+    const box = el("div", "pdf-group", null);
+    const gh = el("div", "pdf-group-head", null);
+    gh.appendChild(el("span", "pdf-group-name", nomGroupePdf(g, i)));
+    gh.appendChild(el("span", "pdf-group-count", g.players + (g.players > 1 ? " joueurs" : " joueur")));
+    box.appendChild(gh);
+    const prenom = (g.joueurs ?? []).map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
+    if (prenom) box.appendChild(el("p", "pdf-group-prenoms", prenom));
+    groupsWrap.appendChild(box);
+  });
+  return groupsWrap;
 }
 
 function buildSheet(
@@ -120,20 +136,7 @@ function buildSheet(
   if (p.plan.note && p.plan.note.trim()) {
     sheet.appendChild(el("p", "pdf-preparer", "À préparer avant le terrain : " + p.plan.note.trim()));
   }
-  const groupsWrap = el("div", "pdf-groups", null);
-  (p.plan.groups ?? []).forEach((g, i) => {
-    const letter = i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
-    const box = el("div", "pdf-group", null);
-    const gh = el("div", "pdf-group-head", null);
-    gh.appendChild(el("span", "pdf-group-name", g.name && g.name.trim() ? g.name.trim() : "Groupe " + letter));
-    gh.appendChild(el("span", "pdf-group-count", g.players + (g.players > 1 ? " joueurs" : " joueur")));
-    box.appendChild(gh);
-    const prenom = (g.joueurs ?? []).map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
-    box.appendChild(el("p", prenom ? "pdf-group-prenoms" : "pdf-group-prenoms pdf-group-empty",
-      prenom || "Effectif seul — prénoms à compléter"));
-    groupsWrap.appendChild(box);
-  });
-  sheet.appendChild(groupsWrap);
+  sheet.appendChild(encartsGroupes(groupesPresents(p.plan)));
 
   // Appel du jour : joueurs absents (champ facultatif du plan).
   const absents = (p.plan.absents ?? []).map((x) => (x ?? "").trim()).filter(Boolean);
@@ -146,10 +149,12 @@ function buildSheet(
 
   // Blocs à la suite.
   const blocksWrap = el("div", "pdf-blocks", null);
-  for (const b of terrain.blocs) {
+  for (const [index, b] of terrain.blocs.entries()) {
     const block = el("section", "pdf-block", null);
     const head = b.titre + (b.duree != null ? " · " + b.duree + " min" : " · durée à préciser");
     block.appendChild(el("h3", "pdf-block-head", head));
+    const groupesLocaux = p.plan.blocks[index].groups;
+    if (groupesLocaux?.length) block.appendChild(encartsGroupes(groupesLocaux));
     if (b.coach) {
       const ch = el("p", "pdf-charge", null);
       ch.appendChild(document.createTextNode("En charge : "));

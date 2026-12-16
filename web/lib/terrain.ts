@@ -1,7 +1,8 @@
 import { copierAtelier } from "./ateliers";
 import { ORIGIN_LABELS } from "./format";
+import { effectif, groupesPresents } from "./phase-groups";
 import { KIND_LABELS, minutageDerivee } from "./session";
-import type { AtelierPerso, Fiche, MinutageDerivee, SessionBlock, SessionPlan } from "./types";
+import type { AtelierPerso, Fiche, MinutageDerivee, SessionBlock, SessionGroup, SessionPlan } from "./types";
 
 export function atelierIdsDuBloc(block: SessionBlock): string[] {
   return [...new Set([
@@ -26,6 +27,14 @@ function groupLetter(i: number): string {
   return i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
 }
 
+export function nomGroupePdf(groupe: SessionGroup, index: number): string {
+  return groupe.name?.trim() || "Groupe " + groupLetter(index);
+}
+
+function groupeAnonyme(groupe: SessionGroup, index: number) {
+  return { id: groupLetter(index), players: groupe.players };
+}
+
 // Retouche PDF (cadrage 2026-12-08) : les deux variantes habituelles du club
 // sont présentées sous leur titre court sur la fiche ; le détail qui suit le
 // tiret reste dans la séance. Limité à ces deux variantes : les autres
@@ -42,7 +51,8 @@ function titreCourtClub(titre: string): string {
 // Les noms et les identifiants libres des groupes/stations ne quittent pas
 // l'éditeur. Masquer aussi un nom de la liste de joueurs recopié dans un titre.
 export function anonymiser(plan: SessionPlan) {
-  const joueurs = plan.groups.flatMap((group) => group.joueurs ?? []);
+  const groupes = [...plan.groups, ...plan.blocks.flatMap((block) => block.groups ?? [])];
+  const joueurs = groupes.flatMap((group) => group.joueurs ?? []);
   const names = [...new Set(joueurs.concat(plan.absents ?? []))]
     .filter((name) => typeof name === "string" && name.trim()).sort((a, b) => b.length - a.length);
   const patterns = names.map((name) => new RegExp(
@@ -94,7 +104,10 @@ function stationsDuBloc(block: SessionBlock) {
 // Les identités privées de l'équipe ne font pas partie du fichier de reprise.
 export function modelePartage(plan: SessionPlan, propositionId: number): SessionPlan {
   const clean = anonymiser(plan);
-  const groups = new Map(plan.groups.map((group, i) => [group.id, groupLetter(i)]));
+  const principaux = groupesPresents(plan);
+  const presents = principaux.filter(g => g.players > 0);
+  if (!presents.length) throw new Error("Export impossible. Indiquez au moins un joueur présent dans la séance.");
+  const vides = new Set(principaux.filter(g => g.players === 0).map(g => g.id));
   return {
     id: "proposition-" + propositionId,
     source_proposition_id: propositionId,
@@ -103,14 +116,18 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
     status: "DRAFT",
     creneau_min: plan.creneau_min,
     duration_min: plan.duration_min,
-    players: plan.players,
+    players: effectif(presents),
     coaches: plan.coaches,
     accueil: plan.accueil ? clean(plan.accueil) : null,
-    groups: plan.groups.map(group => ({id: groups.get(group.id)!, players: group.players})),
+    groups: presents.map(groupeAnonyme),
     blocks: plan.blocks.map(block => {
       const stations = stationsDuBloc(block);
+      // Un groupe local peut avoir le même identifiant qu’un groupe principal vide.
+      const conserver = (item: { group_id: string }) => !!block.groups || !vides.has(item.group_id);
+      const groups = new Map((block.groups ?? presents).map((g, i) => [g.id, groupLetter(i)]));
       return {
         kind: block.kind,
+        groups: block.groups?.map(groupeAnonyme),
         label: clean(block.label),
         duration_min: block.duration_min,
         variant_ids: [...(block.variant_ids ?? [])],
@@ -119,7 +136,7 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
         // exporté/importé ; seuls les prénoms des enfants restent anonymisés.
         coach: block.coach ? clean(block.coach) : null,
         consigne: block.consigne ? clean(block.consigne) : null,
-        terrains: block.terrains?.map(terrain => ({
+        terrains: block.terrains?.filter(conserver).map(terrain => ({
           group_id: groups.get(terrain.group_id) ?? "",
           relays: terrain.relays.map(relay => ({
             coach: relay.coach ? clean(relay.coach) : null,
@@ -130,7 +147,7 @@ export function modelePartage(plan: SessionPlan, propositionId: number): Session
           work_min: round.work_min,
           transition_min: round.transition_min,
           coach: round.coach ? clean(round.coach) : null,
-          assignments: round.assignments.map(slot => ({
+          assignments: round.assignments.filter(conserver).map(slot => ({
             group_id: groups.get(slot.group_id) ?? "",
             station_id: String(stations.get(slot.station_id) ?? ""),
             variant_id: slot.variant_id,
@@ -163,29 +180,30 @@ export function terrainDuPlan(
   opts: TerrainDuPlanOpts = {},
 ) {
   const clean = anonymiser(plan);
-  const groups = new Map(plan.groups.map((g, index) => [
-    g.id,
-    opts.nomsGroupes && g.name && g.name.trim()
-      ? g.name.trim()
-      : "Groupe " + groupLetter(index),
-  ]));
+  const presents = groupesPresents(plan);
+  const nom = (g: SessionGroup, i: number) => opts.nomsGroupes
+    ? nomGroupePdf(g, i)
+    : "Groupe " + groupLetter(i);
+  const resume = (g: SessionGroup, i: number) =>
+    nom(g, i) + " · " + g.players + (g.players > 1 ? " joueurs" : " joueur");
   const equipe = plan.team;
   const contexte = equipe ? [equipe.nom, equipe.club, equipe.categorie].filter(Boolean).join(" · ") : "";
   const coaches = [plan.coach_principal, ...(plan.coach_logins ?? [])].filter((s): s is string => !!s);
-  const effectif = Number.isInteger(plan.players) ? plan.players : null;
   return {
     titre: clean(titre || "Séance de rugby"),
     objectif: clean(plan.objective ?? ""),
     equipe: clean(contexte),
-    effectif,
-    groupes: plan.groups.map((g) => groups.get(g.id) + " · " + g.players + " joueurs"),
+    effectif: effectif(presents),
+    groupes: presents.map(resume),
     coachs: clean([...new Set(coaches)].join(", ") || (plan.coaches ? String(plan.coaches) : "")),
     minutage,
     accueil: clean(plan.accueil ?? ""),
     blocs: plan.blocks.map((block) => {
       const stations = stationsDuBloc(block);
       const kind = KIND_LABELS[block.kind] ?? "Bloc";
+      const groups = new Map((block.groups ?? presents).map((g, i) => [g.id, nom(g, i)]));
       return {
+        groupes: block.groups?.map(resume) ?? [],
         titre: clean(block.label && block.label !== kind ? kind + " — " + block.label : kind),
         duree: block.duration_min,
         coach: clean(block.coach ?? ""),

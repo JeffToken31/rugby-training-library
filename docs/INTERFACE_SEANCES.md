@@ -20,6 +20,14 @@ Un bloc d’opposition se prépare avec sa durée et sa consigne. Il ne figure p
 
 Chaque rotation d’ateliers peut avoir son propre coach. Ajouter une rotation crée une affectation de coach vide. Le responsable renseigné au niveau du bloc dans une ancienne séance conserve ce rôle. Les coachs de rotation figurent dans la vue terrain, le PDF et le récapitulatif.
 
+## Faire l’appel et adapter les groupes
+
+1. Dans les groupes principaux de la séance, décochez les absents. Sans liste de prénoms, indiquez le nombre de présents par groupe.
+2. Dans le bloc à modifier, hors pause, ouvrez « Adapter les groupes ». Choisissez le nombre de groupes, puis déplacez un joueur par son prénom ou utilisez « Déplacer 1 joueur » si vous gérez uniquement les effectifs.
+3. Validez avec « Appliquer à cette phase ». Pour annuler cette répartition, choisissez « Reprendre les principaux » et validez.
+
+**Exemple sur 20 minutes.** Gardez deux groupes de dix pour l’opposition. Dans le bloc ateliers, passez de deux rotations de dix minutes à quatre groupes de cinq et cochez « Faire tous les ateliers » avant de valider. Chaque groupe passe aux quatre stations en quatre rotations de cinq minutes. L’opposition suivante reprend les deux groupes de dix.
+
 ## Créer un atelier en préparant la séance
 
 Toucher une station ou « Choisir ou créer un atelier » dans un bloc simple, puis « + Créer un atelier ». Seul le nom est obligatoire. L’objectif, l’organisation, le déroulement, les consignes et le matériel sont facultatifs. Le temps reste celui du bloc ou de la rotation.

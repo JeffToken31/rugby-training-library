@@ -13,6 +13,11 @@ const stringList = (value: unknown) =>
   Array.isArray(value) && value.every(item => typeof item === "string");
 const optionalText = (value: unknown) => value == null || typeof value === "string";
 
+function groupList(value: unknown): boolean {
+  return Array.isArray(value) && value.every(g => g && typeof g.id === "string" &&
+    typeof g.players === "number" && optionalText(g.name) && (g.joueurs == null || stringList(g.joueurs)));
+}
+
 function isPlan(p: unknown): p is SessionPlan {
   if (!p || typeof p !== "object") return false;
   const plan = p as Partial<SessionPlan>;
@@ -27,12 +32,12 @@ function isPlan(p: unknown): p is SessionPlan {
   if (plan.team != null && (typeof plan.team.id !== "string" || typeof plan.team.nom !== "string" ||
       !optionalText(plan.team.club) || !optionalText(plan.team.categorie) ||
       !(plan.team.effectif == null || typeof plan.team.effectif === "number"))) return false;
-  if (!Array.isArray(plan.groups) || !plan.groups.every(g => g && typeof g.id === "string" &&
-      typeof g.players === "number" && optionalText(g.name) && (g.joueurs == null || stringList(g.joueurs)))) return false;
+  if (!groupList(plan.groups) || (plan.absents != null && !stringList(plan.absents))) return false;
   if (!Array.isArray(plan.blocks)) return false;
   return plan.blocks.every(block => {
     if (!block || typeof block.kind !== "string" || typeof block.label !== "string" ||
         !optionalText(block.coach) || !(block.duration_min === null || typeof block.duration_min === "number")) return false;
+    if (block.groups !== undefined && (!groupList(block.groups) || !block.groups.length)) return false;
     // La trame historique omet variant_ids sur les blocs de rotations.
     if (!(block.kind === "WORKSHOPS" && block.variant_ids == null) && !stringList(block.variant_ids)) return false;
     if (block.ateliers !== undefined && (!Array.isArray(block.ateliers) ||

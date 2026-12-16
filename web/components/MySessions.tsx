@@ -28,6 +28,10 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
   const [loading, setLoading] = useState(Boolean(moi));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const errorMessage = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorMessage.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   const active = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -123,7 +127,7 @@ export default function MySessions({ moi, onOpen, onTerrain }: Props) {
           if (active.current) setError(e instanceof Error ? e.message : "Lecture du fichier impossible.");
         }
       }}/>
-      {error && <p role="alert">{error}</p>}
+      {error && <p ref={errorMessage} role="alert">{error}</p>}
       <h3>Sur ce téléphone</h3>
       {local.length === 0 && <p>Aucun brouillon enregistré sur cet appareil.</p>}
       {local.map(({plan, saved_at}) => (

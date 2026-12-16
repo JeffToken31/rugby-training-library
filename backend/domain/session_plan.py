@@ -105,6 +105,62 @@ def _valider_terrains(block, group_ids, errors):
         errors.append("Avertissement — Coach « " + str(coach) + " » sur deux terrains au même moment, choix à revoir.")
 
 
+def _liste_de_noms(valeur):
+    return isinstance(valeur, list) and all(isinstance(n, str) and n.strip() for n in valeur)
+
+
+def _joueurs_groupes(groupes):
+    """Les places sans prénom sont permises, jamais plus de noms que de places."""
+    noms = []
+    for groupe in groupes:
+        joueurs = groupe.get("joueurs")
+        if joueurs is None:  # Certaines anciennes séances contiennent explicitement null.
+            continue
+        if not _liste_de_noms(joueurs) or not positive(groupe.get("players")) or len(joueurs) > groupe["players"]:
+            return None
+        noms.extend(joueurs)
+    return noms
+
+
+def _groupes_bloc(plan, block, numero, errors):
+    """Valide la répartition propre au bloc, sans muter les groupes de séance."""
+    prefixe = f"Bloc {numero} : "
+    groupes = block["groups"]
+    if block.get("kind") == "PAUSE":
+        errors.append(prefixe + "une pause ne peut pas avoir ses propres groupes.")
+        return None
+    if not isinstance(groupes, list) or not groupes or any(
+        not isinstance(g, dict) or not isinstance(g.get("id"), str) or not g["id"].strip()
+        or (g.get("name") is not None and not isinstance(g["name"], str))
+        for g in groupes
+    ):
+        errors.append(prefixe + "groupes manquants ou mal renseignés.")
+        return None
+    ids = [g["id"] for g in groupes]
+    if len(set(ids)) != len(ids):
+        errors.append(prefixe + "plusieurs groupes ont le même identifiant.")
+        return None
+    if any(not positive(g.get("players")) for g in groupes):
+        errors.append(prefixe + "chaque groupe doit avoir un effectif entier positif.")
+        return ids
+
+    absents = plan.get("absents", [])
+    inscrits = _joueurs_groupes(plan.get("groups", []))
+    repartis = _joueurs_groupes(groupes)
+    if not _liste_de_noms(absents) or inscrits is None or repartis is None:
+        errors.append(prefixe + "vérifiez les listes de joueurs et les effectifs de chaque groupe.")
+        return ids
+    absents = set(absents)
+    presents = [n for n in inscrits if n not in absents]
+    # Un absent déjà retiré des groupes n'est pas à décompter une deuxième fois.
+    total = entier(plan.get("players"))
+    if total is None or sum(g["players"] for g in groupes) != total - (len(inscrits) - len(presents)):
+        errors.append(prefixe + "le total des groupes doit correspondre au nombre de présents.")
+    if len(set(inscrits)) != len(inscrits) or len(set(repartis)) != len(repartis) or set(repartis) != set(presents):
+        errors.append(prefixe + "chaque joueur présent doit figurer une seule fois, sans joueur absent ni ajouté.")
+    return ids
+
+
 def validate(plan, catalogue):
     errors = []
     records = {e["id"]:e for e in catalogue["exercises"]}
@@ -123,7 +179,12 @@ def validate(plan, catalogue):
         errors.append("Durées de blocs invalides")
     else:
         errors.extend(minutage(blocks, plan))
-    for block in blocks:
+    for numero, block in enumerate(blocks, 1):
+        ids_bloc = group_ids
+        if "groups" in block:
+            ids_bloc = _groupes_bloc(plan, block, numero, errors)
+            if ids_bloc is None:
+                continue
         refs = list(block.get("variant_ids", []))
         rounds = block.get("rounds", [])
         if rounds:
@@ -134,13 +195,13 @@ def validate(plan, catalogue):
                 errors.append("Durées de rotation incohérentes")
             for rotation in rounds:
                 slots = rotation.get("assignments", [])
-                if sorted(clef_obligatoire(s, "group_id", "Affectation") for s in slots) != sorted(group_ids):
+                if sorted(clef_obligatoire(s, "group_id", "Affectation") for s in slots) != sorted(ids_bloc):
                     errors.append("Chaque groupe doit être affecté une fois par rotation")
                 if len({clef_obligatoire(s, "station_id", "Affectation") for s in slots}) != len(slots):
                     errors.append("Atelier occupé par plusieurs groupes simultanément")
                 refs += [clef_obligatoire(s, "variant_id", "Affectation") for s in slots]
         if block.get("terrains"):
-            _valider_terrains(block, group_ids, errors)
+            _valider_terrains(block, ids_bloc, errors)
         for eid in refs:
             if eid is None:
                 continue  # « À choisir » : affectation sans exercice (variante du
